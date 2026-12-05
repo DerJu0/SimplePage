@@ -1,0 +1,16 @@
+DejaVu Sans / DejaVu Sans Bold (https://dejavu-fonts.github.io/)
+
+Rückfall-Schrift für die Teilen-Vorschau (inc/ogimage.php), falls eine der Barlow-Schriften fehlt.
+Lizenz: Bitstream Vera Fonts Copyright + DejaVu-Änderungen (Public Domain) – frei verwendbar,
+weitergebbar und in Dokumente einbettbar. Volltext: https://dejavu-fonts.github.io/License.html
+
+Copyright (c) 2003 by Bitstream, Inc. All Rights Reserved. Bitstream Vera is a trademark of Bitstream, Inc.
+DejaVu changes are in public domain.
+
+-----------------------------------------------------------------------------------------------
+
+Barlow, Barlow Condensed (https://github.com/jpt/barlow) · JetBrains Mono (https://github.com/JetBrains/JetBrainsMono)
+
+Für die Teilen-Vorschau (OpenGraph-Banner, inc/ogimage.php). Quelle: github.com/google/fonts (ofl/…).
+Lizenz: SIL Open Font License 1.1 – frei verwendbar, weitergebbar und in Bilder/Dokumente einbettbar.
+Volltexte: OFL-Barlow.txt, OFL-JetBrainsMono.txt
