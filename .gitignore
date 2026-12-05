@@ -1,0 +1,35 @@
+# Konfiguration mit Zugangsdaten und Schlüssel – NIE einchecken
+.env
+.env.*
+!.env.example
+
+# Laufzeitdaten (Inhalte, Uploads, Backups, Schlüssel)
+/storage/*
+!/storage/.htaccess
+!/storage/backups/
+/storage/backups/*
+!/storage/backups/.htaccess
+/uploads/*
+!/uploads/.htaccess
+/fonts/*
+!/fonts/.gitkeep
+/designer/designs/*
+!/designer/designs/.htaccess
+
+# von SimplePage erzeugt
+/robots.txt
+/sitemap.xml
+/google*.html
+
+# 3D-Quelldateien gehören nicht ins Repository (Urheberrecht) – Modelle werden in der Verwaltung hochgeladen
+*.glb
+*.gltf
+*.fbx
+*.blend
+
+# Editor / System
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log
