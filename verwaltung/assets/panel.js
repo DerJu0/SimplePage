@@ -1975,14 +1975,15 @@
        · bg/deco/pad/radius: wirken nur auf einen Kasten (.panel) – Abschnittstitel/Laufschrift/HTML nur mit Glas-Kasten,
          Abstand/Hinweis-Box nie; Showreel hat einen eigenen, festen Hintergrund; farbige Aufrufe (CTA) ebenso */
     const DS_MEDIA = new Set(['hero', 'content', 'split', 'splitvideo', 'image', 'gallery', 'cards', 'latest', 'video', 'portfolio', 'row', 'grid',
-        'instagram', 'post', 'team', 'slider', 'beforeafter', 'baslides', 'bento']);
+        'instagram', 'post', 'team', 'slider', 'beforeafter', 'baslides', 'bento', 'loupe', 'polaroid']);
     // Bausteine mit Bildfläche, die in einer Gruppe stehen können (CSS .pb-d.mb-none in site.css)
-    const DS_MEDIA_GRP = new Set(['image', 'video', 'loupe', 'split', 'slider', 'beforeafter']);
+    const DS_MEDIA_GRP = new Set(['image', 'video', 'loupe', 'split', 'slider', 'beforeafter', 'polaroid']);
     function designApplies(b, key) {
         const t = b.type, d = b.data || {};
         const panelOn = t === 'heading' || t === 'html' || t === 'buttons' ? d.frame === 'panel' : t === 'marquee' ? !!d.frame : !['spacer', 'notice', 'popup'].includes(t);
         // Gruppe: nur, wenn ein Baustein mit Bildfläche darin ist (sonst hätte „Transparent“ nichts zum Umschalten)
         if (key === 'mediaBg') return t === 'row' && d.mode === 'blocks' ? (Array.isArray(d.blocks) && d.blocks.some((c) => c && DS_MEDIA_GRP.has(c.type))) : DS_MEDIA.has(t);
+        if (['bg', 'bgCustom'].includes(key) && ['none', 'bare'].includes((b.design || {}).mediaBg)) return false;   // „Transparent“ nimmt den Kasten selbst weg
         if (['bg', 'bgCustom', 'deco'].includes(key)) return panelOn && t !== 'reel' && !(t === 'cta' && (d.style || 'plain') !== 'plain');
         if (['pad', 'radius'].includes(key)) return panelOn;
         if (key === 'textColor' || key === 'textCustom') return t !== 'reel';

@@ -1106,7 +1106,7 @@ const BLOCK_DESIGN = [
     ['key' => 'bgCustom',   'type' => 'color',  'label' => 'Eigene Hintergrundfarbe', 'default' => '#131417', 'options' => PB_COLOR_PRESETS, 'showIf' => ['bg', 'custom']],
     // Fläche hinter Bildern/Videos (dunkel bzw. weiß bei Logos) – transparent z. B. für freigestellte PNG-Figuren
     ['key' => 'mediaBg',    'type' => 'select', 'label' => 'Hintergrund hinter Bildern', 'default' => 'default',
-        'options' => ['default' => 'Standard (dunkle Fläche)', 'none' => 'Transparent (für freigestellte PNGs)']],
+        'options' => ['default' => 'Standard (dunkle Fläche)', 'none' => 'Transparent – ohne Fläche und ohne Kasten (für freigestellte PNGs)']],
     ['key' => 'align',      'type' => 'select', 'label' => 'Ausrichtung', 'default' => 'default',
         'options' => ['default' => 'Standard', 'left' => 'Links', 'center' => 'Mittig', 'right' => 'Rechts']],
     ['key' => 'size',       'type' => 'select', 'label' => 'Schriftgröße', 'default' => 'default',
@@ -1181,6 +1181,14 @@ function pb_design_wrap(string $html, array $ds): string
     }
     $cls = ['pb-d'];
     $vars = [];
+    // „Transparent“: keine Fläche hinter Bildern und zusätzlich Hintergrund „Ohne“ (dunkler Kasten fällt weg) – echte Transparenz.
+    // 'bare' = frühere Zwischenstufe „Ohne Kasten“ (gleiches Verhalten)
+    if (in_array($ds['mediaBg'] ?? '', ['none', 'bare'], true)) {
+        $ds['mediaBg'] = 'none';
+        $ds['bg'] = 'none';
+        unset($ds['bgCustom']);
+        $cls[] = 'mb-bare';
+    }
     $ink = ['accent' => 'var(--sp-accent-ink)', 'light' => '#f3f4f5', 'dark' => '#131417', 'mute' => 'var(--sp-mute)'];
     $tc = $ds['textColor'] ?? '';
     $col = $tc === 'custom' ? ($ds['textCustom'] ?? '#2f6bff') : ($ink[$tc] ?? '');   // Standard = vorausgewählte Farbe im Editor

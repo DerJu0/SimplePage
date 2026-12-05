@@ -881,7 +881,18 @@ html.dark .pb-cta.is-dark { background: #0b0d11; }
 .pb-d.bg-none .panel:not(.pb-pf-sheet) { border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 /* Hintergrund hinter Bildern transparent (freigestellte PNGs ohne dunkle/weiße Fläche) */
 .pb-d.mb-none :is(.gallery-item, .gallery-item.is-logo, .pb-video, .card-media, .pb-split-media .gallery-item, .pb-gr-media, .pb-gr-cell.is-image,
-    .pb-ba, .pb-sl, .pb-pf-media, .pb-ig-post, .pb-person-img, .pb-bento-it, .hero-logo, .pb-lp-box) { background: transparent; }
+    .pb-gr-cell.is-both, .pb-ba, .pb-sl, .pb-pf-media, .pb-ig-post, .pb-ig-avatar img, .pb-person-img, .pb-bento-it, .hero-logo, .pb-lp-box,
+    .brand-tile-logo, .brand-tile-logo.is-dark, .pb-video-load, .pb-galc-strip button, .pb-bas-thumbs button, .pb-pol-card img) { background: transparent; }
+/* … auch Überlagerungen: Verlauf unten auf Karten-/Bento-Bildern (bei Bento nur ohne Titel im Bild – der braucht ihn zum Lesen),
+   Glanz und Leuchtring ums Hero-Logo, abgedunkeltes Video-Vorschaubild, dunkle Scheibe der Lupe (Zoom-Bild bleibt) */
+.pb-d.mb-none .card-media::after, .pb-d.mb-none .pb-bento-it:not(:has(.pb-bento-t))::after, .pb-d.mb-none .hero-logo::before { display: none; }
+.pb-d.mb-none .hero-logo { box-shadow: none; }
+.pb-d.mb-none .pb-video-load img { opacity: 1; }
+.pb-d.mb-none .pb-lp-lens { background-color: transparent; }
+/* „Transparent + ohne Kasten“ (mb-bare, setzt zusätzlich bg-none): auch die Kästen im Baustein fallen weg – Karten, Team-Personen,
+   Instagram-Profilkopf; der Ausblend-Verlauf der eingeklappten Galerie liefe sonst in die (nicht mehr vorhandene) Kastenfarbe */
+.pb-d.mb-bare :is(.card, .pb-person, .pb-team.is-endfield .pb-person, .pb-ig-profile) { background: transparent; border-color: transparent; box-shadow: none; }
+.pb-d.mb-bare .pb-galc-more { background: none; }
 .pb-d.bg-accent .panel:not(.pb-pf-sheet), .pb-d.bg-dark .panel:not(.pb-pf-sheet), .pb-d.bg-custom .panel:not(.pb-pf-sheet) { -webkit-backdrop-filter: none; backdrop-filter: none; }
 .pb-d.bg-accent .panel:not(.pb-pf-sheet) { border-color: transparent; background-image: var(--sp-surface); }
 .pb-d.al-left   { text-align: left; }
