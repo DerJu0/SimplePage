@@ -1,0 +1,22 @@
+# Hochgeladene Bilder: nur ausliefern, niemals als Skript ausführen
+Options -Indexes -ExecCGI
+RemoveHandler .php .phtml .php3 .php4 .php5 .php7 .php8 .phar
+RemoveType .php .phtml .phar
+<FilesMatch "\.(?i:php\d?|phtml|phar|cgi|pl|py|sh|html?|svg)$">
+    Require all denied
+</FilesMatch>
+<IfModule mod_php.c>
+    php_flag engine off
+</IfModule>
+# Bildschutz: Bilder gehen über img.php (Besucherausweis + Schlüssel, siehe inc/imgguard.php).
+# Ausnahme: _og/ (Teilen-Vorschauen für Facebook, WhatsApp & Co.). Pfad zum Website-Ordner kommt aus der Adresse
+# (klappt im Hauptordner und in Unterordnern wie lokal /ETERNAL5 PHP Website/).
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteCond %{REQUEST_URI} ^(.*/)uploads/((?:_sizes/)?[A-Za-z0-9._-]+\.(?:jpe?g|png|webp|gif))$ [NC]
+    RewriteRule ^ %1img.php?f=%2 [QSA,L]
+</IfModule>
+<IfModule mod_headers.c>
+    Header set X-Content-Type-Options "nosniff"
+    Header set Content-Security-Policy "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'"
+</IfModule>
