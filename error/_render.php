@@ -141,6 +141,7 @@ function sp_error_page(int $code, ?string $ref = null, bool $soon = false, bool 
     <meta name="theme-color" content="#e6e7ea" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#0d0e10" media="(prefers-color-scheme: dark)">
     <?php if (is_file($root . '/images/favicon.ico')): ?><link rel="icon" type="image/x-icon" sizes="any" href="<?= $h($a('images/favicon.ico')) ?>"><?php endif; ?>
+    <?php if (is_file($root . '/images/apple-touch-icon.png')): ?><link rel="apple-touch-icon" sizes="180x180" href="<?= $h($a('images/apple-touch-icon.png')) ?>"><?php endif; ?>
     <link rel="stylesheet" href="<?= $h($a('assets/css/site.css')) ?>">
     <style><?= $accent ?>
         .sp-err-wrap { min-height: 100vh; display: flex; flex-direction: column; gap: 14px; padding: 14px; max-width: 1180px; margin: 0 auto; box-sizing: border-box; }

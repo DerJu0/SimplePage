@@ -16,6 +16,32 @@ const LIVE_KINDS = ['page' => 'Seite', 'error' => 'Fehler', 'img' => 'Bild gespe
 // Bots, Crawler, Skripte (nur zur Anzeige – „Bots ausblenden“)
 const LIVE_BOT_RE = '~bot\b|bot/|crawl|spider|slurp|facebookexternalhit|meta-externalagent|preview|embedly|whatsapp|telegram|discord|curl|wget|python|go-http|java/|okhttp|axios|node-fetch|libwww|scrapy|httpclient|headless|phantom|lighthouse|pingdom|uptime|monitor|feed|fetcher~i';
 
+// Typische Adressen automatischer Scanner (suchen fremde Software, Zugangsdaten, Sicherungen, Lücken) → Etikett „Scan · …“.
+// Nur bei Fehlerstatus (≥ 400): eine echte Seite mit ähnlichem Namen bleibt ein normaler Aufruf.
+const LIVE_SCANS = [
+    'WordPress'          => '~^/(?:[^/]+/)?(?:wp-login\.php|wp-admin|wp-content|wp-includes|wp-json|wp-config|xmlrpc\.php|wordpress|wp/)~i',
+    'Zugangsdaten'       => '~/(?:\.env|\.git|\.svn|\.hg|\.aws|\.ssh|\.htpasswd|\.npmrc|\.docker|\.vscode|\.idea|\.DS_Store|web\.config|config(?:uration)?\.(?:php|json|ya?ml|ini|js|bak)|settings\.(?:php|py|json)|secrets?\.|credentials|id_rsa|docker-compose|composer\.(?:json|lock)|package(?:-lock)?\.json|phpinfo|info\.php)~i',
+    'Datenbank-Werkzeug' => '~/(?:phpmyadmin|pma|myadmin|adminer|mysql|sqladmin|dbadmin|db/|database)~i',
+    'Sicherung'          => '~(?:/backups?(?:/|\.|$)|\.(?:bak|old|orig|save|swp|sql|tar|tgz|gz|zip|rar|7z)$)~i',
+    'Lücke/Schadcode'    => '~(?:/cgi-bin|/vendor/phpunit|/_ignition|/telescope|/actuator|/solr|/owa/|/autodiscover|/ecp/|/remote/login|/geoserver|/boaform|/HNAP1|/server-status|/shell|/cmd|/eval|/upl\.php|/alfa|/wso|/c99|/r57|\.(?:asp|aspx|jsp|cgi|pl)$)~i',
+    'andere Software'    => '~^/(?:administrator|joomla|drupal|magento|typo3|user/login|admin(?:istrator)?\.php|login\.php|owa|cpanel|plesk|webmail|jenkins|grafana|kibana)(?:/|$)~i',
+    'PHP-Datei'          => '~\.php\d?$~i',   // fremde PHP-Datei (die eigenen gibt es – ein 404 darauf ist fast immer ein Scan)
+];
+
+/** Scanner-Adresse? → Etikett (z. B. „WordPress“) oder null */
+function live_scan(string $path, int $status): ?string
+{
+    if ($status < 400) {
+        return null;
+    }
+    foreach (LIVE_SCANS as $label => $re) {
+        if (preg_match($re, $path)) {
+            return $label;
+        }
+    }
+    return null;
+}
+
 function live_on(): bool
 {
     return !is_file(LIVE_OFF_FILE);
@@ -63,6 +89,9 @@ function live_log(string $kind, int $status = 200, string $info = '', ?string $p
         }
         if ($base !== '' && str_starts_with($path, $base)) {
             $path = substr($path, strlen($base)) ?: '/';
+        }
+        if ($kind === 'error' && ($scan = live_scan($path, $status)) !== null) {
+            $info = 'Scan · ' . $scan . ($info !== '' ? ' · ' . $info : '');
         }
         $host = strtolower((string) preg_replace('/:\d+$/', '', (string) ($_SERVER['HTTP_HOST'] ?? '')));
         $hostMain ??= strtolower((string) parse_url(defined('SITE_URL') ? SITE_URL : '', PHP_URL_HOST));
@@ -123,7 +152,8 @@ function live_read(int $after = 0, int $limit = 200): array
     $now = time();
     $c = $pdo->prepare("SELECT COUNT(DISTINCT CASE WHEN t >= ? AND bot = 0 THEN vid END) AS active,
         SUM(kind = 'page' AND bot = 0 AND t >= ?) AS pages1h, COUNT(DISTINCT CASE WHEN bot = 0 AND kind = 'page' THEN vid END) AS visitors24,
-        SUM(kind = 'page' AND bot = 0) AS pages24, SUM(bot = 1) AS bots24, SUM(kind = 'error') AS errors24, SUM(kind = 'img') AS img24, SUM(kind = 'auth' AND status >= 400) AS authfail24
+        SUM(kind = 'page' AND bot = 0) AS pages24, SUM(bot = 1) AS bots24, SUM(kind = 'error' AND info NOT LIKE 'Scan · %') AS errors24,
+        SUM(kind = 'error' AND info LIKE 'Scan · %') AS scans24, COUNT(DISTINCT CASE WHEN kind = 'error' AND info LIKE 'Scan · %' THEN ip END) AS scanIps24, SUM(kind = 'img') AS img24, SUM(kind = 'auth' AND status >= 400) AS authfail24
         FROM sp_live WHERE t >= ?");
     $c->execute([$now - 300, $now - 3600, $now - LIVE_KEEP]);
     $stats = array_map('intval', $c->fetch() ?: []);

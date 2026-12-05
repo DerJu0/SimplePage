@@ -5802,7 +5802,7 @@
     /* System → Live-Zugriffe (inc/live.php): Konsole mit allen Zugriffen in Echtzeit – fragt alle 2 Sekunden nach neuen Einträgen */
     function livePanel() {
         const MAX = 600;                         // so viele Zeilen bleiben in der Ansicht
-        const st = { rows: [], last: 0, loaded: false, paused: false, kinds: new Set(), bots: false, own: false, q: '', open: new Set(), on: true, timer: 0, busy: false, fails: 0 };
+        const st = { rows: [], last: 0, loaded: false, paused: false, kinds: new Set(), bots: false, own: false, scans: false, q: '', open: new Set(), on: true, timer: 0, busy: false, fails: 0 };
         const wrap = h('div', { class: 'pb-lz' });
         const stats = h('div', { class: 'pb-mc-stats pb-lz-stats' });
         const chips = h('div', { class: 'pb-log-filter' });
@@ -5810,7 +5810,10 @@
         const dot = h('span', { class: 'pb-lz-dot' });
         const stateTxt = h('span', null, 'Verbinde …');
         let kinds = {};
-        const KIND_CLS = { page: 'page', error: 'err', img: 'img', auth: 'auth', cust: 'cust' };
+        const KIND_CLS = { page: 'page', error: 'err', scan: 'scan', img: 'img', auth: 'auth', cust: 'cust' };
+        // Scanner-Abrufe (inc/live.php → LIVE_SCANS) sind Fehler mit „Scan · …“ – eigene Art in Ansicht und Filter
+        const isScan = (r) => r.kind === 'error' && (r.info || '').startsWith('Scan · ');
+        const kindOf = (r) => (isScan(r) ? 'scan' : r.kind);
         const uaLabel = (ua) => {
             if (!ua) return 'ohne Kennung';
             const bot = [[/Googlebot|Google-InspectionTool|Storebot-Google|GoogleOther/i, 'Googlebot'], [/bingbot|BingPreview|msnbot/i, 'Bingbot'], [/Applebot/i, 'Applebot'], [/YandexBot|YandexImages/i, 'Yandex'],
@@ -5823,15 +5826,15 @@
             return (br ? br[1] : 'Browser') + (os ? ' · ' + os[1] : '');
         };
         const time = (t) => new Date(t * 1000).toLocaleTimeString('de-DE');
-        const visible = (r) => (!st.kinds.size || st.kinds.has(r.kind)) && !(st.bots && r.bot) && !(st.own && r.info === 'angemeldeter Bearbeiter')
+        const visible = (r) => (!st.kinds.size || st.kinds.has(kindOf(r))) && !(st.bots && r.bot) && !(st.own && r.info === 'angemeldeter Bearbeiter') && !(st.scans && isScan(r))
             && (!st.q || [r.path, r.host, r.info, r.ref, r.ua, r.ip, r.vid, String(r.status)].join(' ').toLowerCase().includes(st.q));
         const rowEl = (r, fresh) => {
             const open = st.open.has(r.id);
             const bad = r.status >= 400;
-            const el = h('div', { class: 'pb-lz-row is-' + (KIND_CLS[r.kind] || 'page') + (bad ? ' is-bad' : '') + (r.bot ? ' is-bot' : '') + (fresh ? ' is-new' : '') + (open ? ' is-open' : ''),
+            const el = h('div', { class: 'pb-lz-row is-' + (KIND_CLS[kindOf(r)] || 'page') + (bad ? ' is-bad' : '') + (r.bot ? ' is-bot' : '') + (fresh ? ' is-new' : '') + (open ? ' is-open' : ''),
                 onclick: () => { if (st.open.has(r.id)) st.open.delete(r.id); else st.open.add(r.id); el.replaceWith(rowEl(r, false)); } },
                 h('span', { class: 'pb-lz-t' }, time(r.t)),
-                h('span', { class: 'pb-lz-k' }, (kinds[r.kind] || r.kind).split(' ')[0]),
+                h('span', { class: 'pb-lz-k' }, (kinds[kindOf(r)] || r.kind).split(' ')[0]),
                 h('span', { class: 'pb-lz-s' }, String(r.status)),
                 h('span', { class: 'pb-lz-p', title: r.path }, (r.method !== 'GET' ? r.method + ' ' : '') + (r.host ? r.host : '') + r.path,
                     r.info ? h('em', null, ' ' + r.info) : null),
@@ -5856,7 +5859,8 @@
         const stat = (num, label, cls) => h('div', { class: 'pb-mc-stat ' + (cls || '') }, h('b', null, String(num || 0)), h('span', null, label));
         const paintStats = (s) => stats.replaceChildren(
             stat(s.active, 'gerade aktiv (5 Min.)', s.active ? 'is-ok' : ''), stat(s.pages1h, 'Seitenaufrufe (1 Std.)'), stat(s.visitors24, 'Besucher (24 Std.)'),
-            stat(s.pages24, 'Seitenaufrufe (24 Std.)'), stat(s.errors24, 'Fehler (24 Std.)', s.errors24 ? 'is-warn' : ''), stat(s.img24, 'gesperrte Bilder (24 Std.)'),
+            stat(s.pages24, 'Seitenaufrufe (24 Std.)'), stat(s.errors24, 'Fehler ohne Scans (24 Std.)', s.errors24 ? 'is-warn' : ''),
+            stat(s.scans24, 'Scans (24 Std.) · ' + (s.scanIps24 || 0) + ' Absender'), stat(s.img24, 'gesperrte Bilder (24 Std.)'),
             stat(s.authfail24, 'fehlgeschl. Anmeldungen', s.authfail24 ? 'is-warn' : ''), stat(s.bots24, 'Bot-Abrufe (24 Std.)'));
         const setState = () => {
             const live = st.on && !st.paused && st.fails < 3;
@@ -5873,7 +5877,9 @@
                     const first = !st.loaded;
                     const r = await api('live', { query: '&after=' + st.last + (first ? '&limit=300' : '') });
                     st.fails = 0; st.loaded = true;
-                    kinds = r.kinds; st.on = r.on;
+                    kinds = Object.assign({}, r.kinds); st.on = r.on;
+                    // „Scan“ als eigene Art direkt hinter „Fehler“ (nur in der Ansicht – gespeichert wird es als Fehler)
+                    kinds = Object.fromEntries(Object.entries(kinds).flatMap(([k, l]) => (k === 'error' ? [[k, l], ['scan', 'Scan']] : [[k, l]])));
                     if (!chips.childNodes.length) paintChips();
                     paintStats(r.stats);
                     if (r.rows.length || first) {
@@ -5908,7 +5914,7 @@
                     try { const r = await api('live_clear', { body: {} }); st.rows = []; paintStats(r.stats); paint(); toast('Geleert'); } catch (e) { toast(e.message, 'err'); }
                 }, 'btn-ghost pb-sm')),
             stats,
-            h('div', { class: 'pb-tools pb-lz-tools' }, search, sw('Bots ausblenden', 'bots'), sw('Eigene Aufrufe ausblenden', 'own')),
+            h('div', { class: 'pb-tools pb-lz-tools' }, search, sw('Bots ausblenden', 'bots'), sw('Scans ausblenden', 'scans'), sw('Eigene Aufrufe ausblenden', 'own')),
             chips, list,
             h('p', { class: 'hint' }, 'Zeile anklicken für Details. Gespeichert werden Adresse (ohne Abfrageteil), Status, Herkunfts-Domain, Browser-Kennung, IP gekürzt (letzter Block 0) und eine täglich wechselnde Besucherkennung – höchstens 24 Stunden. Verwaltung, Bilder und Dateien der Website selbst erscheinen nicht, nur gesperrte Bilder und echte Downloads. Bitte in der Datenschutzerklärung erwähnen.'));
         poll();

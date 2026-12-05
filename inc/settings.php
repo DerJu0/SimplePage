@@ -390,10 +390,12 @@ function accent_css(?string $hex = null): string   // $hex: z. B. ungespeicherte
 /** <link>-Tag fürs Favicon: eigene Datei images/favicon.ico (mit Cache-Version), sonst die Initialen der Website in Akzentfarbe */
 function favicon_tag(): string
 {
+    // Apple-Symbol (iPhone/iPad: Home-Bildschirm, Link-Vorschau, Safari-Favoriten) – 180 × 180 px, siehe auch .htaccess
+    $apple = is_file(ROOT . '/images/apple-touch-icon.png') ? '<link rel="apple-touch-icon" sizes="180x180" href="' . e(asset('images/apple-touch-icon.png')) . '">' : '';
     if (is_file(ROOT . '/images/favicon.ico')) {
-        return '<link rel="icon" type="image/x-icon" sizes="any" href="' . e(asset('images/favicon.ico')) . '">';
+        return '<link rel="icon" type="image/x-icon" sizes="any" href="' . e(asset('images/favicon.ico')) . '">' . $apple;
     }
-    return '<link rel="icon" type="image/svg+xml" href="' . e(favicon_uri()) . '">';
+    return '<link rel="icon" type="image/svg+xml" href="' . e(favicon_uri()) . '">' . $apple;
 }
 
 /** Ersatz-Favicon in Akzentfarbe (als data-URI), wenn images/favicon.ico fehlt */

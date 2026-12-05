@@ -40,6 +40,9 @@ AddDefaultCharset UTF-8
 
     # Browser fragen das Favicon oft direkt unter /favicon.ico ab → liegt in images/
     RewriteRule ^favicon\.ico$ images/favicon.ico [L]
+    # iPhone/iPad fragen das App-Symbol fest unter /apple-touch-icon(-precomposed)(-180x180).png ab (Link-Vorschau,
+    # Home-Bildschirm, Safari-Favoriten) → ein Bild in images/ (180 × 180 px, dunkler Grund – iOS füllt Transparenz schwarz)
+    RewriteRule ^apple-touch-icon(?:-precomposed|-\d+x\d+)*\.png$ images/apple-touch-icon.png [L,NC]
 
     # robots.txt und sitemap.xml kommen immer aus der Verwaltung (auch wenn eine Datei existiert)
     RewriteRule ^(robots\.txt|sitemap\.xml)$ index.php [L]

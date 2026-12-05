@@ -579,6 +579,9 @@ html.pb-dd-active .pb-pv-ui { display: none; }
 .pb-lz-w { color: #b4b9c4; }
 .pb-lz-row.is-err .pb-lz-k, .pb-lz-row.is-bad .pb-lz-s { color: #ff6b6b; }
 .pb-lz-row.is-img .pb-lz-k { color: #ffb347; }
+.pb-lz-row.is-scan.is-bad { background: transparent; }   /* Grundrauschen – nicht rot wie echte Fehler */
+.pb-lz-row.is-scan .pb-lz-k, .pb-lz-row.is-scan .pb-lz-s { color: #8a8f9c; }
+.pb-lz-row.is-scan .pb-lz-p em { color: #c9a45a; }
 .pb-lz-row.is-auth .pb-lz-k { color: #d38bff; }
 .pb-lz-row.is-cust .pb-lz-k { color: #4dd0e1; }
 .pb-lz-row.is-bad { background: rgb(255 80 80 / .06); }
