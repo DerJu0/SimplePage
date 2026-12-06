@@ -844,6 +844,28 @@ html.pb-dd-active .pb-pv-ui { display: none; }
 .pb-audio-prog { height: 6px; border-radius: 99px; background: var(--sp-line); overflow: hidden; max-width: 460px; }
 .pb-audio-prog i { display: block; height: 100%; width: 0; background: var(--sp-accent); transition: width .2s; }
 
+/* SVG-Logo-Editor (Einstellungen → Allgemein, svgEditor in panel.js): links Vorschau, rechts Farben + Code */
+.pb-svgfield-prev { display: flex; align-items: center; justify-content: center; height: 110px; padding: 12px; margin-bottom: 10px; border-radius: 12px; background: #111; border: 1px solid var(--sp-line); }
+.pb-svgfield-prev img { max-width: 100%; max-height: 100%; }
+.pb-svgfield-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.pb-modal.pb-svged-modal { width: min(1040px, 100%); max-width: none; }
+.pb-svged { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(260px, 1fr); gap: 18px; }
+.pb-svged-view { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.pb-svged-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.pb-svged-stage { display: flex; align-items: center; justify-content: center; min-height: 340px; padding: 24px; border-radius: 14px; border: 1px solid var(--sp-line); }
+.pb-svged-stage img { max-width: 100%; max-height: 420px; }
+.pb-svged-stage.is-dark { background: #111; }
+.pb-svged-stage.is-light { background: #f4f4f4; }
+.pb-svged-stage.is-grid { background: repeating-conic-gradient(#cfcfcf 0 25%, #f7f7f7 0 50%) 0 0 / 20px 20px; }
+.pb-svged-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.pb-svged-side .h4 { margin: 0; }
+.pb-svged-colors { display: flex; flex-direction: column; gap: 6px; max-height: 300px; overflow: auto; }
+.pb-svged-color { display: flex; align-items: center; gap: 8px; }
+.pb-svged-color input[type=color] { width: 42px; height: 34px; padding: 2px; border: 1px solid var(--sp-line); border-radius: 8px; background: var(--sp-panel-3); cursor: pointer; flex: none; }
+.pb-svged-color .input { width: 110px; flex: none; }
+.pb-svged-more summary { cursor: pointer; font-size: 13px; color: var(--sp-mute); }
+.pb-svged-code { width: 100%; min-height: 200px; margin-top: 8px; font-size: 12px; white-space: pre; }
+@media (max-width: 760px) { .pb-svged { grid-template-columns: 1fr; } .pb-svged-stage { min-height: 220px; } }
 /* Einstellungen → Backup */
 .pb-bk { display: flex; flex-direction: column; gap: 12px; }
 .pb-bk-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }

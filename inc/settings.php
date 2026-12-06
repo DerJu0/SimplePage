@@ -89,11 +89,14 @@ const SETTINGS_ADMIN_GROUPS = ['backup', 'mail', 'audit', 'live', 'privacy', 'se
 function settings_schema(): array
 {
     return [
-        'general' => ['label' => 'Allgemein', 'icon' => 'globe', 'desc' => 'Name, Slogan, Adresse der Website und Social Media.', 'fields' => [
+        'general' => ['label' => 'Allgemein', 'icon' => 'globe', 'desc' => 'Name, Slogan, Firmenlogo, Adresse der Website und Social Media.', 'fields' => [
             ['key' => 'siteName',    'type' => 'text', 'label' => 'Name der Website', 'default' => SITE_NAME],
             ['key' => 'tagline',     'type' => 'text', 'label' => 'Slogan', 'default' => ''],
             // Firmenlogo: beim Speichern entstehen die Fassungen in uploads/_og/brand/ (inc/brand.php), ausgelesen über brand_logo()
             ['key' => 'brandLogo',   'type' => 'image', 'label' => 'Firmenlogo – ersetzt das Standard-Logo überall (Kopf- und Fußzeile, Anmeldung, Verwaltung, Fehlerseiten, Teilen-Vorschau, Google). Am besten PNG mit transparentem Hintergrund. Ränder werden automatisch abgeschnitten. Leer = Standard-Logo.', 'default' => ''],
+            // SVG-Quelle des Firmenlogos (Editor in der Verwaltung, panel.js svgEditor): wird nur dort angezeigt und bearbeitet;
+            // „Als Firmenlogo übernehmen“ rechnet sie im Browser in ein PNG um und setzt brandLogo
+            ['key' => 'brandLogoSvg', 'type' => 'svg', 'label' => 'Logo als SVG anpassen', 'default' => ''],
             ['key' => 'siteUrl',     'type' => 'url',  'label' => 'Adresse der Live-Website (für Google, Sitemap, Teilen-Links)', 'default' => SITE_URL],
             ['key' => 'instagram', 'adv' => true,   'type' => 'url',  'label' => 'Instagram-Profil', 'default' => ''],
             ['key' => 'instaHandle', 'adv' => true, 'type' => 'text', 'label' => 'Instagram-Name', 'default' => ''],
@@ -293,6 +296,9 @@ function settings_save(array $in, ?array $groups = null): array   // $groups: nu
                 case 'audio':   // Musikdatei: nur aus uploads/audio/ (Upload in der Verwaltung) und nur, wenn sie existiert
                     $out[$f['key']] = bgm_file_ok((string) $v) ? (string) $v : '';
                     break;
+                case 'svg':   // SVG-Quelle (Logo-Editor): nur gezeichnete Formen, keine Skripte, Ereignisse oder fremde Verweise
+                    $out[$f['key']] = svg_clean((string) (is_scalar($v) ? $v : ''));
+                    break;
                 default:
                     $out[$f['key']] = pb_clean_field($f, $v);
             }
@@ -317,6 +323,26 @@ function settings_save(array $in, ?array $groups = null): array   // $groups: nu
     require_once ROOT . '/inc/imgguard.php';
     img_guard_write($fresh);   // Bildschutz: Schalter + öffentliche Bilder für img.php (ohne Datenbank lesbar)
     return $fresh;
+}
+
+/** SVG-Quelltext für den Logo-Editor bereinigen ('' = ungültig/leer). Max. 200 KB; entfernt Skripte, foreignObject,
+ *  on…-Attribute sowie Verweise nach außen (href nur auf #id oder eingebettete Rasterbilder). Angezeigt wird die Quelle nur
+ *  als <img> (Blob) in der Verwaltung – die Bereinigung ist eine zusätzliche Sicherung. */
+function svg_clean(string $s): string
+{
+    $s = trim(str_replace("\r", '', $s));
+    if ($s === '' || strlen($s) > 200_000) {
+        return '';
+    }
+    $s = preg_replace('~<!DOCTYPE[^>]*>|<\?(?!xml\s)[^>]*\?>~i', '', $s) ?? '';
+    $s = preg_replace('~<(script|foreignObject|iframe|object|embed|audio|video)\b.*?</\1\s*>|<(script|foreignObject|iframe|object|embed|audio|video)\b[^>]*/?>~is', '', $s) ?? '';
+    $s = preg_replace('~\s+on[a-z]+\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]+)~i', '', $s) ?? '';
+    $s = preg_replace_callback('~\s(?:xlink:)?href\s*=\s*("[^"]*"|\'[^\']*\')~i', function ($m) {
+        $u = trim(substr($m[1], 1, -1));
+        return preg_match('~^(#[\w.:-]+|data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=\s]+)$~i', $u) ? $m[0] : '';
+    }, $s) ?? '';
+    $s = preg_replace('~(javascript|vbscript):~i', '', $s) ?? '';
+    return preg_match('~^(<\?xml[^>]*>\s*)?(<!--.*?-->\s*)*<svg[\s>]~is', $s) ? $s : '';
 }
 
 /** Erstes vorhandene Bild aus einer Liste (Pfade relativ zum Website-Ordner) – fehlt eine Standard-Datei

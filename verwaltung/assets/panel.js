@@ -3518,6 +3518,170 @@
         return h('select', { class: 'select', onchange: (e) => onchange(e.target.value) }, kids);
     }
 
+    /* ------------------------------------------------------------------ SVG-Logo-Editor (Einstellungen → Allgemein)
+       Farben eines SVG-Logos tauschen (z. B. Rot → Orange) oder den Code anpassen und als Firmenlogo übernehmen: die SVG wird
+       im Browser in ein PNG (längere Seite 2048 px) umgerechnet, hochgeladen und als brandLogo gesetzt (Fassungen entstehen
+       beim Speichern, inc/brand.php). Die Quelle bleibt in brandLogoSvg (bereinigt: svg_clean in inc/settings.php), damit sie
+       später wieder bearbeitet werden kann. Angezeigt wird sie nur als <img> – Skripte in der Datei laufen dort nie. */
+    const SVG_SKIP = /^(none|transparent|currentcolor|inherit|initial|unset|context-fill|context-stroke)$/i;
+    // Farbangaben: #hex, rgb()/rgba()/hsl()/hsla() sowie Farbnamen in Farb-Attributen bzw. -Eigenschaften (fill="red", stop-color:white)
+    const SVG_COLOR_RE = /(#[0-9a-f]{6}\b|#[0-9a-f]{3}\b|(?:rgba?|hsla?)\([^)]*\))|(\b(?:fill|stroke|stop-color|flood-color|lighting-color|color)\s*(?:=\s*["']\s*|:\s*))([a-z]+)\b/gi;
+    let svgCtx = null;
+    function svgNormColor(c) {   // → '#rrggbb' (deckend) oder null (keine Farbe / halbtransparent – bleibt unberührt)
+        if (!c || SVG_SKIP.test(c)) return null;
+        svgCtx = svgCtx || document.createElement('canvas').getContext('2d');
+        svgCtx.fillStyle = '#010203'; svgCtx.fillStyle = c;
+        const v = String(svgCtx.fillStyle);
+        if (v === '#010203' && !/^#010203$/i.test(c)) return null;   // unbekannter Name
+        return /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : null;
+    }
+    function svgColors(src) {   // [{ c: '#rrggbb', n: Anzahl }], häufigste zuerst
+        const m = new Map();
+        src.replace(SVG_COLOR_RE, (all, tok, pre, name) => { const c = svgNormColor(tok || name); if (c) m.set(c, (m.get(c) || 0) + 1); return all; });
+        return [...m].map(([c, n]) => ({ c, n })).sort((a, b) => b.n - a.n);
+    }
+    function svgReplaceColor(src, from, to) {
+        return src.replace(SVG_COLOR_RE, (all, tok, pre, name) => (svgNormColor(tok || name) !== from ? all : tok ? to : pre + to));
+    }
+    function svgParse(src) {   // → { doc, root } oder null (kein gültiges SVG)
+        try {
+            const doc = new DOMParser().parseFromString(src, 'image/svg+xml');
+            const root = doc.documentElement;
+            if (!root || root.localName !== 'svg' || doc.getElementsByTagName('parsererror').length) return null;
+            return { doc, root };
+        } catch (e) { return null; }
+    }
+    function svgSize(root) {   // Seitenverhältnis aus viewBox bzw. width/height
+        const vb = (root.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number);
+        if (vb.length === 4 && vb[2] > 0 && vb[3] > 0) return [vb[2], vb[3]];
+        const w = parseFloat(root.getAttribute('width')), hh = parseFloat(root.getAttribute('height'));
+        return w > 0 && hh > 0 ? [w, hh] : [1000, 1000];
+    }
+    /** SVG-Quelle als Bild laden; size: längere Seite in px (fürs PNG), sonst Originalgröße */
+    function svgImage(src, size) {
+        return new Promise((resolve, reject) => {
+            const p = svgParse(src);
+            if (!p) { reject(new Error('Das ist keine gültige SVG-Datei.')); return; }
+            const [w, hh] = svgSize(p.root);
+            if (size) {
+                const s = size / Math.max(w, hh);
+                p.root.setAttribute('width', String(Math.round(w * s))); p.root.setAttribute('height', String(Math.round(hh * s)));
+                if (!p.root.getAttribute('viewBox')) p.root.setAttribute('viewBox', '0 0 ' + w + ' ' + hh);
+            }
+            const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(p.doc)], { type: 'image/svg+xml' }));
+            const img = new Image();
+            img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+            img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Die SVG-Datei lässt sich nicht darstellen.')); };
+            img.src = url;
+        });
+    }
+    const svgUrl = (src) => URL.createObjectURL(new Blob([src], { type: 'image/svg+xml' }));
+    function pickSvgFile() {
+        return new Promise((resolve) => {
+            const inp = h('input', { type: 'file', accept: '.svg,image/svg+xml', hidden: true });
+            inp.addEventListener('change', async () => {
+                const f = inp.files && inp.files[0]; inp.remove();
+                if (!f) { resolve(null); return; }
+                if (f.size > 200 * 1024) { toast('Die SVG-Datei ist größer als 200 KB.', 'err'); resolve(null); return; }
+                const t = await f.text();
+                if (!svgParse(t)) { toast('„' + f.name + '“ ist keine gültige SVG-Datei.', 'err'); resolve(null); return; }
+                resolve({ src: t, name: f.name });
+            });
+            document.body.append(inp); inp.click();
+        });
+    }
+    /** Feld in den Einstellungen: gespeichertes SVG (klein) + Editor öffnen / Datei laden */
+    function svgField(obj, key) {
+        const src = obj[key] || '';
+        const load = async () => { const r = await pickSvgFile(); if (r) svgEditor(obj, key, r.src, r.name); };
+        return h('div', null,
+            src ? h('div', { class: 'pb-svgfield-prev' }, h('img', { src: svgUrl(src), alt: 'Gespeichertes SVG-Logo' })) : null,
+            h('div', { class: 'pb-svgfield-btns' },
+                src ? btn('Im Editor öffnen', 'image', () => svgEditor(obj, key, src, 'logo.svg'), 'btn-primary') : null,
+                btn(src ? 'Andere SVG-Datei laden' : 'SVG-Datei laden', 'upload', load)),
+            h('p', { class: 'hint' }, src
+                ? 'Diese SVG-Datei ist die Vorlage des aktuellen Firmenlogos. Im Editor lassen sich die Farben ändern; „Als Firmenlogo übernehmen“ ersetzt danach das Logo darüber.'
+                : 'Lade die SVG-Datei eines Logos (z. B. logo.svg). Im Editor lassen sich alle Farben einzeln tauschen; „Als Firmenlogo übernehmen“ macht daraus das Firmenlogo darüber.'));
+    }
+    function svgEditor(obj, key, src0, name) {
+        let src = src0, url = '', cTimer = 0;
+        const img = h('img', { alt: 'Vorschau des Logos' });
+        const stage = h('div', { class: 'pb-svged-stage is-dark' }, img);
+        const info = h('span', { class: 'hint' });
+        const err = h('p', { class: 'hint pb-err' });
+        const colorsEl = h('div', { class: 'pb-svged-colors' });
+        const code = h('textarea', { class: 'textarea mono pb-svged-code', spellcheck: 'false', rows: '10' });
+        const showImg = () => {
+            const p = svgParse(src);
+            err.textContent = p ? '' : 'Der Code ist kein gültiges SVG – Vorschau und Übernehmen sind gesperrt, bis er wieder stimmt.';
+            take.disabled = !p;
+            if (!p) return;
+            if (url) URL.revokeObjectURL(url);
+            url = svgUrl(src); img.src = url;
+            const [w, hh] = svgSize(p.root);
+            info.textContent = 'Format ' + Math.round(w) + ' × ' + Math.round(hh) + ' · ' + (new Blob([src]).size / 1024).toFixed(1).replace('.', ',') + ' KB · als PNG mit ' + (w >= hh ? '2048 px Breite' : '2048 px Höhe');
+        };
+        const drawColors = () => {
+            const cs = svgColors(src);
+            colorsEl.replaceChildren(...(cs.length ? cs.map(({ c, n }) => {
+                let cur = c;
+                const pick = h('input', { type: 'color', value: c, title: 'Farbe wählen', 'aria-label': 'Farbe ' + c });
+                const hex = h('input', { class: 'input mono', type: 'text', value: c, maxlength: '7', spellcheck: 'false', 'aria-label': 'Farbwert' });
+                const apply = (v) => {
+                    v = String(v).trim().toLowerCase().replace(/^([0-9a-f]{6})$/, '#$1');
+                    if (!/^#[0-9a-f]{6}$/.test(v) || v === cur) return;
+                    src = svgReplaceColor(src, cur, v); cur = v; pick.value = v; hex.value = v; code.value = src; showImg();
+                };
+                pick.addEventListener('input', () => apply(pick.value));   // live beim Ziehen
+                pick.addEventListener('change', drawColors);              // danach Liste neu (gleiche Farben fassen sich zusammen)
+                hex.addEventListener('change', () => { apply(hex.value); drawColors(); });
+                return h('div', { class: 'pb-svged-color' }, pick, hex, h('small', { class: 'hint' }, n + ' ×'));
+            }) : [h('p', { class: 'hint' }, 'Keine festen Farben gefunden.')]));
+        };
+        const all = () => { code.value = src; showImg(); drawColors(); };
+        code.addEventListener('input', () => { src = code.value; clearTimeout(cTimer); cTimer = setTimeout(() => { showImg(); drawColors(); }, 300); });
+        const seg = h('div', { class: 'pb-seg', role: 'group', 'aria-label': 'Hintergrund der Vorschau' });
+        [['dark', 'Dunkel'], ['light', 'Hell'], ['grid', 'Kariert']].forEach(([k, l], i) => seg.append(h('button', { type: 'button', class: i ? '' : 'is-active', onclick: (e) => {
+            seg.querySelectorAll('button').forEach((b) => b.classList.toggle('is-active', b === e.currentTarget));
+            stage.className = 'pb-svged-stage is-' + k;
+        } }, l)));
+        const download = () => {
+            const a = h('a', { href: svgUrl(src), download: String(name || 'logo.svg').replace(/\.svg$/i, '') + '-bearbeitet.svg' });
+            document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+        };
+        const take = btn('Als Firmenlogo übernehmen', 'check', async () => {
+            take.disabled = true;
+            try {
+                const pic = await svgImage(src, 2048);
+                const c = document.createElement('canvas');
+                c.width = pic.naturalWidth || pic.width; c.height = pic.naturalHeight || pic.height;
+                c.getContext('2d').drawImage(pic, 0, 0, c.width, c.height);
+                const blob = await new Promise((res) => c.toBlob(res, 'image/png'));
+                if (!blob) throw new Error('Das PNG konnte nicht erzeugt werden.');
+                const base = String(name || 'logo').replace(/\.svg$/i, '').replace(/[^A-Za-z0-9_-]+/g, '-').slice(0, 30) || 'logo';
+                const r = await upload(new File([blob], base + '.png', { type: 'image/png' }), m.box, true);
+                if (!r) return;
+                obj.brandLogo = r.path; obj[key] = src;
+                m.close(); changed(true);
+                toast('Logo übernommen – zum Aktivieren oben „Speichern“ klicken.');
+            } catch (e) { toast(e.message, 'err'); }
+            finally { take.disabled = false; }
+        }, 'btn-primary');
+        const m = modal('Logo anpassen (SVG)', h('div', { class: 'pb-svged' },
+            h('div', { class: 'pb-svged-view' }, h('div', { class: 'pb-svged-bar' }, seg, info), stage),
+            h('div', { class: 'pb-svged-side' },
+                h('h3', { class: 'h4' }, 'Farben'),
+                h('p', { class: 'hint' }, 'Jede Farbe der Datei einzeln ändern – z. B. das Rot (#e10600) in Orange. Die Zahl zeigt, wie oft sie vorkommt.'),
+                colorsEl,
+                h('details', { class: 'pb-svged-more' }, h('summary', null, 'Code bearbeiten (für Profis)'), code),
+                err)), [
+            btn('Zurücksetzen', 'undo', () => { src = src0; all(); }),
+            btn('SVG herunterladen', 'download', download),
+            take,
+        ], { cls: 'pb-svged-modal' });
+        all();
+    }
+
     function field(f, obj, onSummary, key) {
         const set = (v, structural) => { obj[f.key] = v; if (onSummary) onSummary(); changed(structural); };
         const wrap = (input, extraCls) => h('div', { class: 'field pb-field ' + (extraCls || '') }, h('label', { class: 'label' }, f.label), input);
@@ -3625,6 +3789,9 @@
 
             case 'icon':
                 return wrap(iconPick(obj[f.key] || 'doc', (k) => set(k)));
+
+            case 'svg':   // SVG-Logo-Editor (Einstellungen → Allgemein → Firmenlogo)
+                return wrap(svgField(obj, f.key), 'pb-svgfield');
 
             case 'image':
                 return wrap(imageField(obj[f.key] || '', (v) => set(v, !!f.rerender), f.size), 'pb-image-wrap');
