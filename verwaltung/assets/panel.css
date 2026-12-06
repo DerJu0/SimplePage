@@ -836,6 +836,14 @@ html.pb-dd-active .pb-pv-ui { display: none; }
 .pb-keys { display: flex; flex-direction: column; gap: 6px; }
 .pb-key-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--sp-line); border-radius: 12px; background: var(--sp-panel-2); }
 .pb-key-row .pb-bk-info { flex: 1; }
+/* Einstellungen → Musik: Feld „Musikdatei“ (Typ audio) */
+.pb-audio { display: flex; flex-direction: column; gap: 10px; }
+.pb-audio-cur { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--sp-ink); min-width: 0; }
+.pb-audio-cur span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pb-audio audio { width: 100%; max-width: 460px; height: 40px; }
+.pb-audio-prog { height: 6px; border-radius: 99px; background: var(--sp-line); overflow: hidden; max-width: 460px; }
+.pb-audio-prog i { display: block; height: 100%; width: 0; background: var(--sp-accent); transition: width .2s; }
+
 /* Einstellungen → Backup */
 .pb-bk { display: flex; flex-direction: column; gap: 12px; }
 .pb-bk-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }

@@ -438,6 +438,7 @@ function page_end(): void
     <figure><img alt=""><figcaption><span class="lb-cap"></span><span class="lb-exif mono"></span><span class="lb-count"></span></figcaption></figure>
     <button type="button" class="lb-btn lb-next" data-lb="next" aria-label="Nächstes Bild"><?= icon('arrow') ?></button>
 </div>
+<?= function_exists('bgm_tag') ? bgm_tag() : '' /* Hintergrundmusik (Einstellungen → Musik) – unsichtbar, startet automatisch */ ?>
 <?php if (!empty($GLOBALS['PB_PREVIEW'])) require ROOT . '/pagebuilder/inc/preview-bridge.php'; ?>
 </body>
 </html>

@@ -3629,6 +3629,34 @@
             case 'image':
                 return wrap(imageField(obj[f.key] || '', (v) => set(v, !!f.rerender), f.size), 'pb-image-wrap');
 
+            case 'audio': {   // Hintergrundmusik (Einstellungen → Musik): hochladen nach uploads/audio/, Vorhören, Entfernen
+                const cur = obj[f.key] || '';
+                const box = h('div', { class: 'pb-audio' });
+                const file = h('input', { type: 'file', accept: '.mp3,.m4a,.aac,.ogg,.oga,.opus,.wav,audio/*', hidden: true });
+                const prog = h('div', { class: 'pb-audio-prog', hidden: true }, h('i'));
+                const paint = (path) => box.replaceChildren(
+                    path ? h('div', { class: 'pb-audio-cur' }, icon('music'), h('span', { class: 'mono', title: path }, path.replace(/^uploads\/audio\//, ''))) : h('p', { class: 'hint' }, 'Noch keine Musikdatei.'),
+                    path ? h('audio', { controls: true, preload: 'none', src: PB.site + path }) : null,
+                    prog,
+                    h('div', { class: 'btn-row' }, btn(path ? 'Andere Datei' : 'Musik hochladen', 'upload', () => file.click(), 'btn-ghost pb-sm'),
+                        path ? btn('Entfernen', 'trash', () => { set('', true); }, 'btn-ghost pb-sm') : null),
+                    file);
+                file.addEventListener('change', async () => {
+                    const fl = file.files[0]; file.value = '';
+                    if (!fl) return;
+                    if (fl.size > 20 * 1024 * 1024) { toast('Die Datei ist größer als 20 MB – bitte als MP3 mit 128–192 kbit/s speichern.', 'err'); return; }
+                    const fd = new FormData(); fd.append('file', fl);
+                    prog.hidden = false;
+                    try {
+                        const r = await apiUpload('audio_upload', fd, (a, b) => { prog.firstChild.style.width = Math.round(a / b * 100) + '%'; });
+                        toast('Musik hochgeladen – zum Übernehmen „Speichern“ drücken');
+                        set(r.path, true);
+                    } catch (e) { toast(e.message, 'err'); prog.hidden = true; }
+                });
+                paint(cur);
+                return wrap(box);
+            }
+
             case 'blockref': {   // Ziel eines Navigations-Eintrags: ein Baustein dieser Seite (gespeichert wird seine id)
                 const blocks = (S.page && S.page.blocks) || [];
                 const cur = obj[f.key] || '';
@@ -4825,7 +4853,7 @@
     function firstSetGroup() { return Object.keys(SCHEMA).find((k) => !ADMIN_GROUPS.includes(k) && setAllowed(k)) || 'konto'; }
     // Einstellungen nach Aufgabe geordnet (Design hat einen eigenen Bereich in der Seitenleiste); unbekannte Gruppen landen unter „Weitere“
     const SET_TASKS = [
-        ['Website', ['general']],
+        ['Website', ['general', 'audio']],
         ['SEO & Teilen', ['seo', 'robots', 'sitemap']],
         ['Bilder', ['media']],
         ['Kontakt & E-Mail', ['contact', 'mail']],

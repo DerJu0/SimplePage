@@ -185,6 +185,16 @@ function settings_schema(): array
             ['key' => 'smImages',  'type' => 'checkbox', 'label' => 'Bilder mit angeben (Google Bildersuche)', 'default' => true],
             ['key' => 'smExclude', 'type' => 'code',     'label' => 'Zusätzlich ausschließen (eine Adresse pro Zeile). Normalerweise leer lassen – einzelne Seiten blendest du im Pagebuilder unter „Seite → SEO → nicht indexieren“ aus.', 'default' => ''],
         ]],
+        // Hintergrundmusik: läuft automatisch (unsichtbar, assets/js/audio.js), nur die Verwaltung schaltet sie an/aus;
+        // Datei in uploads/audio/ (Upload: api.php audio_upload)
+        'audio' => ['label' => 'Musik', 'icon' => 'music', 'desc' => 'Hintergrundmusik für die ganze Website – startet automatisch, nur hier an- und abschaltbar.', 'fields' => [
+            ['key' => 'bgmOn',     'type' => 'checkbox', 'label' => 'Hintergrundmusik abspielen', 'default' => false],
+            ['key' => 'bgmFile',   'type' => 'audio',    'label' => 'Musikdatei (MP3, M4A/AAC, OGG/Opus oder WAV – höchstens 20 MB; MP3 mit 128–192 kbit/s lädt am schnellsten)', 'default' => ''],
+            ['key' => 'bgmVolume', 'type' => 'select',   'label' => 'Lautstärke', 'default' => '35',
+                'options' => ['15' => 'Sehr leise (15 %)', '25' => 'Leise (25 %)', '35' => 'Dezent (35 %)', '50' => 'Mittel (50 %)', '70' => 'Laut (70 %)', '100' => 'Voll (100 %)']],
+            ['key' => 'bgmMobile', 'type' => 'checkbox', 'label' => 'Auch auf Handys und Tablets abspielen', 'default' => true],
+            ['key' => 'bgmNote',   'type' => 'note',     'label' => 'Die Musik startet von selbst, sobald der Browser es erlaubt – Chrome, Safari und Firefox verbieten Ton ohne Zutun, dann beginnt sie beim ersten Klick, Tippen oder Tastendruck auf der Seite. Sie läuft in Endlosschleife, beim Seitenwechsel an derselben Stelle weiter und pausiert, solange der Tab im Hintergrund ist. Besucher haben keinen Schalter. Bitte nur Musik verwenden, für die du die Rechte hast (z. B. GEMA-frei oder eigene Lizenz).'],
+        ]],
         // ohne Felder: der Bereich besteht nur aus dem Aufräum-Werkzeug (panel.js → mediaPanel)
         // Bilder: Schutz und Kameradaten (früher unter „Allgemein“), darunter die Aufräum-Funktion (mediaPanel in panel.js)
         'media' => ['label' => 'Bilder & Speicher', 'icon' => 'image', 'desc' => 'Bilder schützen, Kameradaten anzeigen und nicht verwendete Bilder finden und löschen.', 'fields' => [
@@ -278,10 +288,16 @@ function settings_save(array $in, ?array $groups = null): array   // $groups: nu
                 case 'code':
                     $out[$f['key']] = mb_substr(str_replace("\r", '', strip_tags((string) $v)), 0, 5000);
                     break;
+                case 'audio':   // Musikdatei: nur aus uploads/audio/ (Upload in der Verwaltung) und nur, wenn sie existiert
+                    $out[$f['key']] = bgm_file_ok((string) $v) ? (string) $v : '';
+                    break;
                 default:
                     $out[$f['key']] = pb_clean_field($f, $v);
             }
         }
+    }
+    if (array_key_exists('bgmFile', $in)) {
+        bgm_cleanup((string) $out['bgmFile']);   // ersetzte/nie gespeicherte Musikdateien entfernen
     }
     if ($out['mailTo'] !== '' && !filter_var($out['mailTo'], FILTER_VALIDATE_EMAIL)) {
         $out['mailTo'] = '';   // ungültige Adresse nicht speichern
@@ -385,6 +401,41 @@ function accent_css(?string $hex = null): string   // $hex: z. B. ungespeicherte
     $inkDark  = readable_on($rgb, [23, 25, 29]);
     return ':root{--sp-accent-rgb:' . implode(' ', $rgb) . ';--sp-on-accent:' . $on . ';--sp-accent-ink:rgb(' . implode(' ', $inkLight) . ');--sp-accent-ink-dark:rgb(' . implode(' ', $inkDark) . ')}'
         . 'html.dark{--sp-accent-ink:rgb(' . implode(' ', $inkDark) . ')}';
+}
+
+/* ---------------------------------------------------------------------
+   Hintergrundmusik (Einstellungen → Musik): Datei in uploads/audio/, Wiedergabe über assets/js/audio.js
+   --------------------------------------------------------------------- */
+const BGM_DIR = ROOT . '/uploads/audio';
+const BGM_EXT = ['mp3', 'm4a', 'aac', 'ogg', 'oga', 'opus', 'wav'];
+const BGM_MAX = 20 * 1024 * 1024;
+
+/** Gültige Musikdatei? (uploads/audio/<name>.<endung>, vorhanden) */
+function bgm_file_ok(string $p): bool
+{
+    return (bool) preg_match('~^uploads/audio/[A-Za-z0-9._-]+\.(' . implode('|', BGM_EXT) . ')$~i', $p) && !str_contains($p, '..') && is_file(ROOT . '/' . $p);
+}
+
+/** Musikdateien löschen, die nicht (mehr) eingestellt sind – nur ältere als 1 Std. (ein gerade hochgeladener Titel, der noch
+ *  nicht gespeichert wurde, bleibt so lange liegen) */
+function bgm_cleanup(string $keep): void
+{
+    foreach (glob(BGM_DIR . '/*') ?: [] as $f) {
+        if (is_file($f) && 'uploads/audio/' . basename($f) !== $keep && filemtime($f) < time() - 3600) {
+            @unlink($f);
+        }
+    }
+}
+
+/** Hintergrundmusik: unsichtbares Element + Skript ('' = aus). Kein Schalter für Besucher – an/aus nur in der Verwaltung. */
+function bgm_tag(): string
+{
+    if (!cfg('bgmOn') || !bgm_file_ok((string) cfg('bgmFile')) || !empty($GLOBALS['PB_PREVIEW'])) {
+        return '';
+    }
+    $vol = max(5, min(100, (int) cfg('bgmVolume'))) / 100;
+    return '<div hidden data-bgm data-src="' . e(asset((string) cfg('bgmFile'))) . '" data-vol="' . $vol . '" data-mobile="' . (cfg('bgmMobile') ? '1' : '0') . '"></div>'
+        . '<script src="' . e(asset('assets/js/audio.js')) . '" defer></script>';
 }
 
 /** <link>-Tag fürs Favicon: eigene Datei images/favicon.ico (mit Cache-Version), sonst die Initialen der Website in Akzentfarbe */

@@ -40,7 +40,7 @@ if ($method === 'POST') {   // Änderungsprotokoll: wird bei erfolgreicher Antwo
    Nicht aufgeführte Aktionen sind nur für Administratoren – neue Aktionen sind damit nie versehentlich offen. */
 $NEED = [
     'GET list' => 'any', 'GET overview' => 'any', 'GET account' => 'any', 'POST password' => 'any', 'POST logout' => 'any',
-    'GET media' => 'editor', 'GET media_library' => 'editor', 'POST upload' => 'editor', 'POST upload_variant' => 'editor',
+    'GET media' => 'editor', 'GET media_library' => 'editor', 'POST upload' => 'editor', 'POST upload_variant' => 'editor', 'POST audio_upload' => 'settings.audio',
     'GET media_unused' => 'settings.media', 'POST media_cleanup' => 'settings.media',
     'GET img_guard_log' => 'settings.media', 'POST img_guard_log_clear' => 'settings.media',
     'GET load' => 'pages', 'POST save' => 'pages', 'GET versions' => 'pages', 'GET version' => 'pages', 'POST delete' => 'pages.delete', 'GET page_media' => 'pages.delete', 'POST slug' => 'pages', 'GET nav' => 'pages', 'POST nav_save' => 'pages.nav',
@@ -320,6 +320,36 @@ switch ("$method $action") {
             pb_json(['error' => 'Die Datei konnte nicht gespeichert werden.'], 500);
         }
         pb_json(['ok' => true, 'path' => 'uploads/' . $file, 'url' => url('uploads/' . $file), 'missing' => pb_variants_missing('uploads/' . $file)]);
+
+    // Hintergrundmusik (Einstellungen → Musik): Datei nach uploads/audio/ – gespeichert wird sie erst mit „Speichern“ (bgmFile)
+    case 'POST audio_upload':
+        $f = $_FILES['file'] ?? null;
+        if (!$f || ($f['error'] ?? 1) !== UPLOAD_ERR_OK) {
+            $max = ini_get('upload_max_filesize');
+            pb_json(['error' => 'Upload fehlgeschlagen' . (in_array($f['error'] ?? 0, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true) ? " (Datei größer als die Server-Grenze von $max)" : '') . '.'], 400);
+        }
+        if ($f['size'] > BGM_MAX) {
+            pb_json(['error' => 'Die Musikdatei ist größer als ' . round(BGM_MAX / 1048576) . ' MB. Tipp: als MP3 mit 128–192 kbit/s speichern.'], 400);
+        }
+        $ext = strtolower(pathinfo((string) $f['name'], PATHINFO_EXTENSION));
+        $mime = (string) (new finfo(FILEINFO_MIME_TYPE))->file($f['tmp_name']);
+        // Endung und erkannter Inhalt müssen beide nach Audio aussehen (keine Skripte o. Ä. mit falscher Endung)
+        $okMime = preg_match('~^(audio/|video/mp4$|video/ogg$|application/ogg$|application/octet-stream$)~', $mime);
+        $head = (string) file_get_contents($f['tmp_name'], false, null, 0, 12);
+        $okHead = str_starts_with($head, 'ID3') || (strlen($head) > 1 && ord($head[0]) === 0xFF && (ord($head[1]) & 0xE0) === 0xE0)   // MP3/AAC
+            || substr($head, 4, 4) === 'ftyp' || str_starts_with($head, 'OggS') || (str_starts_with($head, 'RIFF') && substr($head, 8, 4) === 'WAVE');
+        if (!in_array($ext, BGM_EXT, true) || !$okMime || !$okHead) {
+            pb_json(['error' => 'Nur Musikdateien im Format MP3, M4A/AAC, OGG/Opus oder WAV.'], 400);
+        }
+        if (!is_dir(BGM_DIR)) {
+            mkdir(BGM_DIR, 0775, true);
+        }
+        $name = pb_slugify(pathinfo((string) $f['name'], PATHINFO_FILENAME)) ?: 'musik';
+        $file = substr($name, 0, 50) . '-' . bin2hex(random_bytes(3)) . '.' . $ext;
+        if (!move_uploaded_file($f['tmp_name'], BGM_DIR . '/' . $file)) {
+            pb_json(['error' => 'Die Datei konnte nicht gespeichert werden.'], 500);
+        }
+        pb_json(['ok' => true, 'path' => 'uploads/audio/' . $file, 'url' => url('uploads/audio/' . $file), 'size' => (int) $f['size'], 'name' => (string) $f['name']]);
 
     // Ein Bild (path) oder mehrere (paths, Mediathek → Auswahl → Löschen). Verwendete Bilder bleiben; mit trash=true dürfen
     // Bilder weg, die nur noch in gelöschten Seiten/Einträgen (Papierkorb) stecken.
