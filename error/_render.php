@@ -199,7 +199,7 @@ function sp_error_page(int $code, ?string $ref = null, bool $soon = false, bool 
 <body class="ae<?= $maint ? ' sp-maint' : '' ?>" data-site-label="<?= $h(mb_strtoupper($site)) ?>" data-site-initials="<?= $h(function_exists('site_initials') ? site_initials() : 'SP') ?>" data-bg="<?= $soon || $maint ? 'camera' : 'alert' ?>" data-bg-intro="fly" data-bg-follow="1">
 <div class="sp-err-wrap">
     <header class="panel sp-err-top">
-        <a class="sp-err-brand" href="<?= $h($u('')) ?>" aria-label="<?= $h($site) ?> – Startseite"><span class="sp-err-logo"><img src="<?= $h($a('images/logo-96.png')) ?>" alt="" width="96" height="42"></span><b><?= $h($site) ?></b></a>
+        <a class="sp-err-brand" href="<?= $h($u('')) ?>" aria-label="<?= $h($site) ?> – Startseite"><span class="sp-err-logo"><img src="<?= $h($a(function_exists('brand_logo') ? brand_logo() : 'images/logo-96.png')) ?>" alt="" width="96" height="42"></span><b><?= $h($site) ?></b></a>
         <span class="tag"><?= $maint ? 'WARTUNG' : ($soon ? 'BALD ZURÜCK' : 'FEHLER ' . $code) ?></span>
     </header>
     <main class="sp-err-main">

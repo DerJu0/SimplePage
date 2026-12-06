@@ -107,7 +107,7 @@ $L  = look_opts(is_array($lk) ? array_intersect_key($lk, array_flip(['footerCopy
 <?php if ($look): ?>
 <main class="pv-main">
     <header class="panel pv-top">
-        <span class="pv-brand"><img src="<?= e(asset('images/logo-96.png')) ?>" alt="" width="96" height="42"><?= e(site_name()) ?></span>
+        <span class="pv-brand"><img src="<?= e(asset(brand_logo())) ?>" alt="" width="96" height="42"><?= e(site_name()) ?></span>
         <nav class="pv-nav">
             <a href="#" class="is-active" onclick="return false">Start</a><a href="#" onclick="return false">Blog</a><a href="#" onclick="return false">Kontakt</a>
             <button type="button" title="Hell/Dunkel umschalten (nur Vorschau)" onclick="document.documentElement.classList.toggle('dark')">◐</button>

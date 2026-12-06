@@ -116,7 +116,7 @@ function og_card(string $title, string $kicker = '', string $image = '', string 
         $addr = mb_substr($addr, 0, 45) . '…';
     }
     $src = og_local($image);
-    $key = sha1(implode('|', [OG_VERSION, $title, $kicker, $desc, $addr, $src ? $src . '@' . filemtime($src) : '', cfg('accent'), $site, cfg('tagline')]));
+    $key = sha1(implode('|', [OG_VERSION, $title, $kicker, $desc, $addr, $src ? $src . '@' . filemtime($src) : '', cfg('accent'), $site, cfg('tagline'), (string) @filemtime(ROOT . '/' . brand_logo())]));
     $rel = 'uploads/_og/' . substr($key, 0, 24) . '.jpg';
     if (is_file(ROOT . '/' . $rel)) {
         return $rel;
@@ -207,7 +207,7 @@ function og_card(string $title, string $kicker = '', string $image = '', string 
         imagesetthickness($im, 2);
         imageellipse($im, $gx, $gy, 270, 270, $c($acc, .9));
         imagesetthickness($im, 1);
-        if (is_file(ROOT . '/images/logo-og.png') && ($lg = @imagecreatefrompng(ROOT . '/images/logo-og.png'))) {
+        if (($lg = @imagecreatefrompng(ROOT . '/' . brand_logo('og')))) {   // Firmenlogo (Einstellungen → Allgemein)
             imagecopyresampled($im, $lg, $gx - 100, $gy - 100, 0, 0, 200, 200, imagesx($lg), imagesy($lg));
             imagedestroy($lg);
         }
@@ -276,7 +276,7 @@ function og_card(string $title, string $kicker = '', string $image = '', string 
     // Fuß: Logo, Name + Slogan, Adresse
     imagefilledrectangle($im, 72, $H - 118, 132, $H - 58, $c([5, 5, 6]));
     imagerectangle($im, 72, $H - 118, 132, $H - 58, $c($acc, .9));
-    if (is_file(ROOT . '/images/logo-96.png') && ($lg = @imagecreatefrompng(ROOT . '/images/logo-96.png'))) {
+    if (($lg = @imagecreatefrompng(ROOT . '/' . brand_logo()))) {
         imagecopyresampled($im, $lg, 78, $H - 98, 0, 0, 48, (int) round(48 * imagesy($lg) / imagesx($lg)), imagesx($lg), imagesy($lg));
         imagedestroy($lg);
     }

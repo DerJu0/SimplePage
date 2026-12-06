@@ -173,6 +173,31 @@ function asset(string $path): string
     return url($path) . (is_file($file) ? '?v=' . filemtime($file) : '');
 }
 
+/** Firmenlogo (Verwaltung → Einstellungen → Allgemein → Firmenlogo, erzeugt von brand_build() in inc/brand.php):
+ *  eigene Fassung aus uploads/_og/brand/ (öffentlich, ohne Datenbank lesbar – auch für Fehlerseiten), sonst das Standard-Logo.
+ *  $v: sm (Kopf, Fuß, Anmeldung, Fehlerseiten … – max. 192 px), lg (groß – max. 640 px),
+ *      og (Plakette der Teilen-Vorschau, 400 × 400), tile (Logo für Google, 512 × 512 auf dunkler Fläche). Pfad relativ zum Website-Ordner. */
+const BRAND_DIR = 'uploads/_og/brand';
+const BRAND_DEFAULT = [
+    'sm'   => ['images/logo-96.png'],
+    'lg'   => ['images/logo-tile-512.png', 'images/logo-96.png'],
+    'og'   => ['images/logo-tile-512.png', 'images/logo-96.png'],
+    'tile' => ['images/logo-tile-512.png', 'images/logo-96.png'],
+];
+function brand_logo(string $v = 'sm'): string
+{
+    $v = isset(BRAND_DEFAULT[$v]) ? $v : 'sm';
+    if (is_file(ROOT . '/' . BRAND_DIR . '/logo-' . $v . '.png')) {
+        return BRAND_DIR . '/logo-' . $v . '.png';
+    }
+    foreach (BRAND_DEFAULT[$v] as $c) {
+        if (is_file(ROOT . '/' . $c)) {
+            return $c;
+        }
+    }
+    return 'images/logo-96.png';
+}
+
 /** Bild-Adresse: volle URL (aus der Datenbank), hochgeladenes Bild (uploads/…) oder Dateiname in uploads/ */
 function img(string $file): string
 {

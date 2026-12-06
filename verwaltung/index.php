@@ -186,7 +186,7 @@ $csrf = csrf_token();
     <main class="pb-login-card panel">
         <span class="tag"><?= e(mb_strtoupper(db_ok() ? site_name() : SITE_NAME)) ?>  │  VERWALTUNG</span>
         <div class="pb-login-brand">
-            <span class="brand-logo"><img src="<?= e(asset('images/logo-96.png')) ?>" alt="" width="96" height="42"></span>
+            <span class="brand-logo"><img src="<?= e(asset(brand_logo())) ?>" alt="" width="96" height="42"></span>
             <h1 class="h2"><?= $mode === 'setup' ? 'Willkommen' : 'Anmelden' ?></h1>
         </div>
         <?php if ($mode === 'setup'): ?>

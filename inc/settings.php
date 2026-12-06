@@ -92,6 +92,8 @@ function settings_schema(): array
         'general' => ['label' => 'Allgemein', 'icon' => 'globe', 'desc' => 'Name, Slogan, Adresse der Website und Social Media.', 'fields' => [
             ['key' => 'siteName',    'type' => 'text', 'label' => 'Name der Website', 'default' => SITE_NAME],
             ['key' => 'tagline',     'type' => 'text', 'label' => 'Slogan', 'default' => ''],
+            // Firmenlogo: beim Speichern entstehen die Fassungen in uploads/_og/brand/ (inc/brand.php), ausgelesen über brand_logo()
+            ['key' => 'brandLogo',   'type' => 'image', 'label' => 'Firmenlogo – ersetzt das Standard-Logo überall (Kopf- und Fußzeile, Anmeldung, Verwaltung, Fehlerseiten, Teilen-Vorschau, Google). Am besten PNG mit transparentem Hintergrund. Ränder werden automatisch abgeschnitten. Leer = Standard-Logo.', 'default' => ''],
             ['key' => 'siteUrl',     'type' => 'url',  'label' => 'Adresse der Live-Website (für Google, Sitemap, Teilen-Links)', 'default' => SITE_URL],
             ['key' => 'instagram', 'adv' => true,   'type' => 'url',  'label' => 'Instagram-Profil', 'default' => ''],
             ['key' => 'instaHandle', 'adv' => true, 'type' => 'text', 'label' => 'Instagram-Name', 'default' => ''],
@@ -298,6 +300,13 @@ function settings_save(array $in, ?array $groups = null): array   // $groups: nu
     }
     if (array_key_exists('bgmFile', $in)) {
         bgm_cleanup((string) $out['bgmFile']);   // ersetzte/nie gespeicherte Musikdateien entfernen
+    }
+    if (array_key_exists('brandLogo', $in)) {   // Firmenlogo: Fassungen erzeugen bzw. entfernen (inc/brand.php)
+        require_once ROOT . '/inc/brand.php';
+        if (!brand_build((string) $out['brandLogo'])) {
+            $out['brandLogo'] = '';   // Bild nicht lesbar → beim Standard-Logo bleiben
+            brand_clear();
+        }
     }
     if ($out['mailTo'] !== '' && !filter_var($out['mailTo'], FILTER_VALIDATE_EMAIL)) {
         $out['mailTo'] = '';   // ungültige Adresse nicht speichern
@@ -703,7 +712,7 @@ function jsonld(): string
     }
     $data = [
         '@context' => 'https://schema.org', '@type' => 'Organization',
-        'name' => cfg('siteName'), 'url' => site_url() . '/', 'logo' => site_url() . '/' . (site_image(['images/logo-tile-512.png', 'images/logo_black.png', 'images/logo-96.png']) ?: 'images/logo-96.png'),
+        'name' => cfg('siteName'), 'url' => site_url() . '/', 'logo' => site_url() . '/' . brand_logo('tile'),
         'slogan' => cfg('tagline'), 'email' => cfg('mailTo'), 'sameAs' => array_values(array_filter([cfg('instagram')])),
     ];
     return '<script type="application/ld+json">' . json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) . '</script>';

@@ -326,7 +326,7 @@ function page_start(array $p): void
 <div class="shell">
     <header class="topbar" id="topbar">
         <a class="brand" href="<?= url('') ?>" aria-label="<?= e(site_name()) ?> – Startseite">
-            <span class="brand-logo"><img src="<?= e(asset('images/logo-96.png')) ?>" alt="" width="96" height="42"></span>
+            <span class="brand-logo"><img src="<?= e(asset(brand_logo())) ?>" alt="" width="96" height="42"></span>
             <span class="brand-text"><strong><?= e(site_name()) ?></strong><small><?= e($p['tag'] ?? cfg('tagline')) ?></small></span>
         </a>
         <nav class="topnav" id="topnav" aria-label="Hauptmenü">
@@ -455,7 +455,7 @@ function site_footer_html(array $L): string
         <footer class="site-foot">
             <div class="foot-panel">
                 <div class="foot-brand">
-                    <span class="brand-logo<?= $fLogo !== '' ? ' is-own' : '' ?>"><img src="<?= e($fLogo !== '' ? $fLogo : asset('images/logo-96.png')) ?>" alt="" width="96" height="42" loading="lazy"></span>
+                    <span class="brand-logo<?= $fLogo !== '' ? ' is-own' : '' ?>"><img src="<?= e($fLogo !== '' ? $fLogo : asset(brand_logo())) ?>" alt="" width="96" height="42" loading="lazy"></span>
                     <div>
                         <strong><?= e(($L['footName'] ?? '') !== '' ? $L['footName'] : site_name()) ?></strong>
                         <small><?= e(($L['footSub'] ?? '') !== '' ? $L['footSub'] : cfg('tagline')) ?></small>

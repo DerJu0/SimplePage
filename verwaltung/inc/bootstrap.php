@@ -471,7 +471,7 @@ function panel_shell(string $mode): void
         'webauthn'    => url('verwaltung/webauthn.php'),
         'glbJs'       => asset('verwaltung/assets/glb2points.js'),   // Umwandlung .glb → Punktwolke im Browser (3D-Modelle)
         'site'        => main_url(''),   // über admin./drive.<domain> geöffnet: „Website ansehen“ & Co. zeigen auf die Hauptdomain
-        'logo'        => asset('images/logo-96.png'),
+        'logo'        => asset(brand_logo()),
         'blocks'      => BLOCKS,
         'design'      => block_design(),
         'collections' => COLLECTIONS,

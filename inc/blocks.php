@@ -2514,7 +2514,7 @@ function pb_render_block(array $b, int $i): string
     <?php if ($d['kicker'] . $d['title'] !== '' || ($d['source'] === 'embed' && count($items) > 1)): /* „Alle laden“ auch ohne Überschrift */ ?><div class="panel-head"><div><?= pb_head($d) ?></div><?php if ($d['source'] === 'embed' && count($items) > 1): ?><button type="button" class="btn btn-ghost pb-sm" data-ig-all><?= icon_instagram() ?><span>Alle Beiträge laden</span></button><?php endif; ?></div><?php endif; ?>
     <?php if ($d['profile'] && ($handle !== '' || $profile !== '')): ?>
         <div class="pb-ig-profile">
-            <span class="pb-ig-avatar"><?php if ($d['avatar'] !== ''): ?><?= pb_img($d['avatar'], 640, '64px', '') ?><?php else: ?><img src="<?= e(asset('images/logo-96.png')) ?>" alt="" width="96" height="42"><?php endif; ?></span>
+            <span class="pb-ig-avatar"><?php if ($d['avatar'] !== ''): ?><?= pb_img($d['avatar'], 640, '64px', '') ?><?php else: ?><img src="<?= e(asset(brand_logo())) ?>" alt="" width="96" height="42"><?php endif; ?></span>
             <div class="pb-ig-who"><b><?= e($handle ?: 'Instagram') ?></b><small><?= e((string) cfg('siteName')) ?> auf Instagram</small></div>
             <?php if ($profile !== '' && $isIg($profile)): ?><a class="btn btn-primary pb-ig-follow" href="<?= e($profile) ?>" target="_blank" rel="noopener"><?= icon_instagram() ?><span>Folgen</span></a><?php endif; ?>
         </div>
