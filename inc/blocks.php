@@ -837,6 +837,31 @@ const BLOCKS = [
             ['key' => 'caption','type' => 'text',     'label' => 'Bildunterschrift (optional)', 'default' => ''],
         ],
     ],
+    // Erweitertes Bild: Panorama-Modi wie bei DJI-Drohnen – Kugel (360° × 180°, echtes Umsehen per WebGL), Little Planet,
+    // 180°, Weitwinkel, Vertikal. Verhalten: assets/js/xpano.js (lädt site.js nur, wenn der Baustein auf der Seite ist)
+    'xpano' => [
+        'label' => 'Erweitertes Bild', 'icon' => 'camera', 'desc' => 'Panoramas und Kugel-Panoramen (DJI: Kugel, 180°, Weitwinkel, Vertikal) – umsehen per Ziehen, Little Planet, Vollbild',
+        'fields' => [
+            ['key' => 'kicker', 'type' => 'text',     'label' => 'Kleine Überzeile', 'default' => ''],
+            ['key' => 'title',  'type' => 'text',     'label' => 'Überschrift', 'default' => ''],
+            ['key' => 'image',  'type' => 'image',    'label' => 'Bild (DJI „Kugel“: das 2:1-Bild, z. B. 8192 × 4096 px; 180°/Weitwinkel/Vertikal: das zusammengesetzte Panorama-JPG)', 'default' => '', 'main' => true],
+            ['key' => 'mode',   'type' => 'select',   'label' => 'Art', 'default' => 'auto', 'main' => true, 'options' => [
+                'auto'     => 'Automatisch (nach Seitenverhältnis: 2:1 = Kugel, sehr breit = Panorama, hoch = Vertikal)',
+                'sphere'   => 'Kugel 360° (DJI „Kugel“) – rundum und nach oben/unten umsehen',
+                'planet'   => 'Little Planet (DJI „Kugel“ als Mini-Planet) – zum Drehen ziehen',
+                'p180'     => 'Panorama 180° (DJI „180°“) – seitlich ziehen',
+                'wide'     => 'Weitwinkel (DJI „Weitwinkel“) – breites Bild, seitlich ziehen',
+                'vertical' => 'Vertikal (DJI „Vertikal“) – schwenkt beim Scrollen von oben nach unten',
+            ]],
+            ['key' => 'height', 'type' => 'select',   'label' => 'Höhe', 'default' => 'm', 'options' => ['s' => 'Niedrig (320 px)', 'm' => 'Mittel (460 px)', 'l' => 'Hoch (620 px)', 'xl' => 'Fast bildschirmfüllend']],
+            ['key' => 'auto',   'type' => 'checkbox', 'label' => 'Bewegt sich langsam von selbst (hält beim Ziehen an)', 'default' => true],
+            ['key' => 'intro',  'type' => 'checkbox', 'label' => 'Kugel: startet als Little Planet und taucht dann ins Bild ein', 'default' => true, 'showIf' => ['mode', ['auto', 'sphere']]],
+            ['key' => 'yaw',    'type' => 'number',   'label' => 'Kugel/Planet: Blickrichtung zu Beginn in Grad (0 = Bildmitte)', 'default' => '', 'min' => -180, 'max' => 180, 'unit' => '', 'showIf' => ['mode', ['auto', 'sphere', 'planet']]],
+            ['key' => 'alt',    'type' => 'text',     'label' => 'Bildbeschreibung (für Barrierefreiheit)', 'default' => ''],
+            ['key' => 'caption','type' => 'text',     'label' => 'Bildunterschrift (optional)', 'default' => ''],
+            ['key' => 'credit', 'type' => 'text',     'label' => 'Bildnachweis', 'default' => CREDIT_E5],
+        ],
+    ],
     /* ---------- Bento-Raster, Polaroid-Stapel, Ablauf in Schritten ---------- */
     'bento' => [
         'label' => 'Bento-Raster', 'icon' => 'grid', 'desc' => 'Bilder in gemischten Größen (groß, breit, klein) mit Titel darauf – Klick öffnet die Großansicht oder einen Link',
@@ -3346,6 +3371,36 @@ function pb_render_block(array $b, int $i): string
         <span class="pb-pano-cmp" aria-hidden="true"><i></i></span>
     </div>
     <?php if ($d['caption'] !== ''): ?><p class="muted pb-caption"><?= e($d['caption']) ?></p><?php endif; ?>
+</section>
+<?php       break;
+
+        case 'xpano':   // Erweitertes Bild (assets/js/xpano.js)
+            if ($d['image'] === '') {
+                if (!empty($GLOBALS['PB_PREVIEW'])) { ?>
+<section class="panel"<?= $attr ?>><div class="pb-empty"><?= icon('camera') ?><span>Erweitertes Bild: bitte ein Panorama- oder Kugel-Bild wählen</span></div></section>
+<?php           }
+                break;
+            }
+            $xMode = in_array($d['mode'], ['auto', 'sphere', 'planet', 'p180', 'wide', 'vertical'], true) ? $d['mode'] : 'auto';
+            $xH = in_array($d['height'], ['s', 'm', 'l', 'xl'], true) ? $d['height'] : 'm';
+            $xAlt = trim($d['alt']) !== '' ? $d['alt'] : ($d['caption'] !== '' ? $d['caption'] : 'Panorama'); ?>
+<section class="panel pb-xp-wrap"<?= $attr ?>>
+    <?php if ($d['kicker'] . $d['title'] !== ''): ?><div class="panel-head"><div><?= pb_head($d) ?></div></div><?php endif; ?>
+    <?php /* data-lo: größte verkleinerte Fassung (schneller Start), data-src: Original (volle Schärfe beim Umsehen/Zoomen) */ ?>
+    <div class="pb-xp is-h-<?= $xH ?>" data-xpano data-js="<?= e(asset('assets/js/xpano.js')) ?>" data-lo="<?= e(pb_img_full($d['image'])) ?>" data-src="<?= e(pb_src($d['image'])) ?>"
+        data-mode="<?= $xMode ?>" data-auto="<?= $d['auto'] ? '1' : '0' ?>" data-intro="<?= $d['intro'] ? '1' : '0' ?>" data-yaw="<?= e((string) ($d['yaw'] === '' ? 0 : (int) $d['yaw'])) ?>"
+        tabindex="0" role="img" aria-label="<?= e($xAlt) ?> – ziehen oder Pfeiltasten zum Umsehen">
+        <?= pb_img($d['image'], 1280, '(max-width: 1100px) 100vw, 1100px', '', 'class="pb-xp-prev" aria-hidden="true" loading="lazy" draggable="false"') ?>
+        <div class="pb-xp-stage" aria-hidden="true"></div>
+        <span class="pb-xp-load" aria-hidden="true"><i></i></span>
+        <span class="pb-xp-hud" aria-hidden="true"><span class="pb-xp-hint"><?= icon('split') ?> <span data-xp-hint>Ziehen zum Umsehen</span></span></span>
+        <span class="pb-xp-tools">
+            <button type="button" class="pb-xp-btn" data-xp-planet hidden title="Little Planet ⇄ Umsehen" aria-label="Zwischen Little Planet und Umsehen wechseln"><?= icon('globe') ?></button>
+            <button type="button" class="pb-xp-btn" data-xp-full title="Vollbild" aria-label="Vollbild"><?= icon('desktop') ?></button>
+        </span>
+        <button type="button" class="pb-xp-close" data-xp-close hidden aria-label="Vollbild schließen"><?= icon('close') ?></button>
+    </div>
+    <?php if ($d['caption'] !== '' || $d['credit'] !== ''): ?><p class="meta pb-xp-cap"><span><?= e($d['caption']) ?></span><?php if ($d['credit'] !== ''): ?><span class="mono"><?= e($d['credit']) ?></span><?php endif; ?></p><?php endif; ?>
 </section>
 <?php       break;
 

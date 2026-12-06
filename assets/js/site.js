@@ -16,10 +16,11 @@
     // Adresse mit eigener Version (data-js vom Server, ?v=Änderungszeit der Datei) – sonst bliebe nach einem Update die alte Fassung im Browser-Cache
     var lazyJs = function (name, el) {
         var s = d.createElement('script');
-        s.src = (el && el.getAttribute('data-js')) || SELF.replace(/e5\.js(\?[^#]*)?$/, name);
+        s.src = (el && el.getAttribute('data-js')) || SELF.replace(/site\.js(\?[^#]*)?$/, name);
         s.defer = true;
         d.head.appendChild(s);
     };
+    if (SELF && $('[data-xpano]')) lazyJs('xpano.js', $('[data-xpano]'));   // Erweitertes Bild (Kugel, Little Planet, Panorama)
     if (SELF && $('[data-spb]')) lazyJs('blocks.js', $('[data-spb]'));   // Bausteine: Hotspots, Reiter, Hinweis, Karte, Panorama, Lupe …
 
     /* ---------- Blog-Übersicht: Kategorien-Filter, Suche und „Mehr laden“ (inc/sections.php, [data-blogfilter]) ---------- */

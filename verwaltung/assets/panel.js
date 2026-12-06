@@ -2611,7 +2611,7 @@
        Enter fügt den ersten Treffer ein. Unbekannte (neue) Bausteine landen automatisch unter „Weitere“. */
     const PAL_CATS = [
         ['start', 'Einstieg & Text', ['hero', 'reel', 'text', 'split', 'splitvideo', 'quote', 'team', 'notice', 'live', 'popup']],
-        ['media', 'Bilder & Medien', ['image', 'gallery', 'slider', 'portfolio', 'beforeafter', 'baslides', 'bento', 'polaroid', 'hotspots', 'loupe', 'story', 'parallax', 'hscroll', 'pano', 'video', 'instagram', 'logos']],
+        ['media', 'Bilder & Medien', ['image', 'gallery', 'slider', 'portfolio', 'beforeafter', 'baslides', 'bento', 'polaroid', 'hotspots', 'loupe', 'story', 'parallax', 'hscroll', 'pano', 'xpano', 'video', 'instagram', 'logos']],
         ['lists', 'Inhalte & Listen', ['post', 'content', 'latest', 'cards', 'features', 'timeline', 'events', 'counter', 'steps', 'pricing', 'faq', 'table', 'tabs', 'downloads', 'press', 'countdown']],
         ['action', 'Kontakt & Aufruf', ['buttons', 'contact', 'booking', 'cta', 'map', 'social']],
         ['layout', 'Layout & Extras', ['row', 'grid', 'heading', 'jumpnav', 'marquee', 'spacer', 'empty', 'html']],
