@@ -1044,6 +1044,32 @@ const BLOCKS = [
             ['key' => 'time',   'type' => 'checkbox', 'label' => 'Laufzeit anzeigen (z. B. 1:23 / 3:45)', 'default' => true],
         ],
     ],
+    // Cover-Regal: hochformatige Cover (2:3) im Raster, Rahmen „Ticket“, Titel beim Darüberfahren,
+    // Kopfzeile mit Zähler, Sortieren und Suche (Verhalten: INIT.cover in assets/js/blocks.js)
+    'cover' => [
+        'label' => 'Cover-Regal', 'icon' => 'grid', 'desc' => 'Hochformatige Cover im Raster wie ein Ticket – mit Zähler, Sortieren und Suche',
+        'fields' => [
+            ['key' => 'title',  'type' => 'text',     'label' => 'Überschrift (z. B. Projekte)', 'default' => 'Projekte'],
+            ['key' => 'items',  'type' => 'list',     'label' => 'Cover', 'item' => 'Cover', 'max' => 60, 'default' => [], 'fields' => [
+                ['key' => 'image', 'type' => 'image',  'label' => 'Bild (wird hochkant 2:3 zugeschnitten)', 'default' => ''],
+                ['key' => 'title', 'type' => 'text',   'label' => 'Titel', 'default' => 'Neues Cover'],
+                ['key' => 'date',  'type' => 'date',   'label' => 'Datum (für „Neueste/Älteste zuerst“)', 'default' => ''],
+                ['key' => 'cat',   'type' => 'text',   'label' => 'Kategorie (z. B. Konzert, Messe, Presse – steht auf dem Ticket)', 'default' => ''],
+                ['key' => 'place', 'type' => 'text',   'label' => 'Ort / Zusatz (erscheint beim Darüberfahren)', 'default' => ''],
+                ['key' => 'flag',  'type' => 'select', 'label' => 'Kennzeichen', 'default' => '', 'options' => ['' => 'Keins', 'new' => 'Neu', 'fav' => '★ Favorit']],
+                ['key' => 'url',   'type' => 'url',    'label' => 'Link beim Klick (leer = Bild groß anzeigen)', 'default' => ''],
+                ['key' => 'alt',   'type' => 'text',   'label' => 'Bildbeschreibung (für Suchmaschinen und Screenreader)', 'default' => ''],
+            ]],
+            ['key' => 'size',   'type' => 'select',   'label' => 'Größe der Cover', 'default' => 'm', 'main' => true, 'options' => ['s' => 'S – klein', 'm' => 'M – mittel', 'l' => 'L – groß']],
+            ['key' => 'ticket', 'type' => 'checkbox', 'label' => 'Ticket-Design (Einkerbungen, Abriss-Teil mit Kategorie, Datum und Barcode) – aus = schlichtes Cover', 'default' => true, 'main' => true],
+            ['key' => 'sort',   'type' => 'select',   'label' => 'Reihenfolge beim Öffnen', 'default' => 'az',
+                'options' => ['az' => 'Alphabetisch', 'new' => 'Neueste zuerst', 'old' => 'Älteste zuerst', 'cat' => 'Kategorie', 'list' => 'Wie in der Liste']],
+            ['key' => 'count',  'type' => 'checkbox', 'label' => 'Zähler neben der Überschrift, z. B. „(12)“', 'default' => true],
+            ['key' => 'sorter', 'type' => 'checkbox', 'label' => 'Menü „Sortieren nach“ für Besucher', 'default' => true],
+            ['key' => 'search', 'type' => 'checkbox', 'label' => 'Suchfeld für Besucher', 'default' => true],
+            ['key' => 'credit', 'type' => 'text',     'label' => 'Bildnachweis (in der Großansicht)', 'default' => CREDIT_E5],
+        ],
+    ],
 ];
 
 /* =====================================================================
@@ -3584,6 +3610,75 @@ function pb_render_block(array $b, int $i): string
                         : (!empty($d['clear']) ? 'Bleibt auf der Website leer – durchsichtig, der Seitenhintergrund ist zu sehen' : 'Bleibt auf der Website leer – mit der Fläche der Gruppe')) . '</small></span></div>';
             }
             break;
+
+        case 'cover':   // Cover-Regal: Raster aus 2:3-Covern im Ticket-Rahmen (Verhalten: INIT.cover)
+            $cvItems = [];
+            foreach ($d['items'] as $n => $it) {
+                if (($it['image'] ?? '') === '' && empty($GLOBALS['PB_PREVIEW'])) continue;   // live ohne Bild: weglassen
+                $cvItems[] = $it + ['_i' => $n];
+            }
+            if (!$cvItems) {
+                if (!empty($GLOBALS['PB_PREVIEW'])) {
+                    echo '<section class="panel"' . $attr . '><div class="pb-empty">' . icon('grid') . '<span>Cover-Regal: Noch keine Cover – links unter „Cover“ hinzufügen.</span></div></section>';
+                }
+                break;
+            }
+            $cvSort = in_array($d['sort'], ['az', 'new', 'old', 'cat', 'list'], true) ? $d['sort'] : 'az';
+            // deutsche Sortierung (Ä bei A) mit intl, sonst Umlaute umschreiben und ohne Groß/Klein vergleichen
+            $cvColl = class_exists('Collator') ? new Collator('de_DE') : null;
+            $cvNorm = fn(string $s): string => strtr(mb_strtolower($s), ['ä' => 'a', 'ö' => 'o', 'ü' => 'u', 'ß' => 'ss', 'é' => 'e', 'è' => 'e']);
+            $cvCmp = fn(string $x, string $y): int => $cvColl ? (int) $cvColl->compare($x, $y) : strcmp($cvNorm($x), $cvNorm($y));
+            usort($cvItems, match ($cvSort) {
+                'new'  => fn($a, $b) => strcmp((string) $b['date'], (string) $a['date']) ?: $a['_i'] <=> $b['_i'],
+                'old'  => fn($a, $b) => strcmp((string) $a['date'], (string) $b['date']) ?: $a['_i'] <=> $b['_i'],
+                'cat'  => fn($a, $b) => $cvCmp((string) $a['cat'], (string) $b['cat']) ?: $cvCmp((string) $a['title'], (string) $b['title']),
+                'list' => fn($a, $b) => $a['_i'] <=> $b['_i'],
+                default => fn($a, $b) => $cvCmp((string) $a['title'], (string) $b['title']) ?: $a['_i'] <=> $b['_i'],
+            });
+            $cvSize = in_array($d['size'], ['s', 'm', 'l'], true) ? $d['size'] : 'm';
+            $cvSorts = ($cvSort === 'list' ? ['list' => 'Standard'] : []) + ['az' => 'Alphabetisch', 'new' => 'Neueste zuerst', 'old' => 'Älteste zuerst', 'cat' => 'Kategorie'];
+            $cvGal = 'cover-' . preg_replace('/[^a-z0-9]/i', '', (string) ($b['id'] ?? $i)); ?>
+<section class="panel pb-cv sz-<?= $cvSize ?><?= !empty($d['ticket']) ? ' is-ticket' : '' ?>" data-spb="cover" data-js="<?= e(asset('assets/js/blocks.js')) ?>"<?= $attr ?>>
+    <?php if ($d['title'] !== '' || !empty($d['sorter']) || !empty($d['search'])): ?>
+    <div class="pb-cv-head">
+        <?php if ($d['title'] !== ''): ?><h2 class="pb-cv-title"><?= e($d['title']) ?><?php if (!empty($d['count'])): ?> <span class="pb-cv-count" data-cv-count>(<?= count($cvItems) ?>)</span><?php endif; ?></h2><?php endif; ?>
+        <?php if (!empty($d['sorter']) || !empty($d['search'])): ?>
+        <div class="pb-cv-tools">
+            <?php if (!empty($d['search'])): ?><input class="pb-cv-search" type="search" placeholder="Suchen …" aria-label="Cover durchsuchen" data-cv-q><?php endif; ?>
+            <?php if (!empty($d['sorter'])): ?>
+            <label class="pb-cv-sort">Sortieren nach
+                <select data-cv-sort aria-label="Sortieren nach">
+                    <?php foreach ($cvSorts as $k => $l): ?><option value="<?= $k ?>"<?= $k === $cvSort ? ' selected' : '' ?>><?= $l ?></option><?php endforeach; ?>
+                </select>
+            </label>
+            <?php endif; ?>
+        </div>
+        <?php endif; ?>
+    </div>
+    <?php endif; ?>
+    <div class="pb-cv-list" data-cv-list>
+        <?php foreach ($cvItems as $it):
+            $dt  = $it['date'] !== '' ? date('d.m.Y', strtotime($it['date'])) : '';
+            // Infozeile: mit Ticket Datum · Ort (Kategorie steht auf dem Abriss-Teil), ohne Ticket zusätzlich die Kategorie vorn
+            $sub = implode(' · ', array_filter([empty($d['ticket']) ? $it['cat'] : '', $dt, $it['place']], fn($x) => $x !== ''));
+            $stub = implode(' · ', array_filter([$it['cat'], $dt], fn($x) => $x !== '')) ?: $it['title'];
+            $link = $it['url'] !== '' ? pb_href($it['url']) : '';
+            $tag = $link !== '' ? 'a' : 'button';
+            $open = $link !== '' ? 'a class="pb-cv-card" href="' . e($link) . '"' . (pb_is_external($it['url']) ? ' target="_blank" rel="noopener"' : '')
+                : 'button type="button" class="pb-cv-card" data-gallery="' . e($cvGal) . '" data-full="' . e($it['image'] !== '' ? pb_img_full($it['image']) : '') . '" data-credit="' . e($d['credit']) . '"'; ?>
+        <figure class="pb-cv-item" data-t="<?= e(mb_strtolower($it['title'])) ?>" data-date="<?= e($it['date']) ?>" data-cat="<?= e(mb_strtolower($it['cat'])) ?>" data-place="<?= e(mb_strtolower($it['place'])) ?>" data-i="<?= (int) $it['_i'] ?>">
+            <<?= $open ?> aria-label="<?= e($it['title']) ?>">
+                <?= $it['image'] !== '' ? pb_img($it['image'], 640, '(max-width: 560px) 50vw, 240px', $it['alt'] !== '' ? $it['alt'] : $it['title']) : '<span class="pb-cv-noimg">' . icon('image') . '</span>' ?>
+                <?php if (in_array($it['flag'], ['new', 'fav'], true)): ?><span class="pb-cv-flag is-<?= $it['flag'] ?>"><?= $it['flag'] === 'new' ? 'Neu' : '★ Favorit' ?></span><?php endif; ?>
+                <span class="pb-cv-info"><b><?= e($it['title']) ?></b><?php if ($sub !== ''): ?><small><?= e($sub) ?></small><?php endif; ?></span>
+                <?php if (!empty($d['ticket'])): ?><span class="pb-cv-stub" aria-hidden="true"><b><?= e($stub) ?></b><i></i></span><?php endif; ?>
+            </<?= $tag ?>>
+        </figure>
+        <?php endforeach; ?>
+    </div>
+    <p class="pb-cv-empty" data-cv-empty hidden>Keine Cover gefunden.</p>
+</section>
+<?php       break;
 
         case 'wave':   // Musik als Waveform: nur mit eingestellter Musik (live sonst nichts, Vorschau mit Hinweis)
             $wTrack = pb_wave_track();

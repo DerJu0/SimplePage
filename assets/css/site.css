@@ -2395,3 +2395,53 @@ html.dark .pb-logos.is-gray .pb-wall-tile img { filter: grayscale(1) brightness(
 .pb-wave.h-l .pb-wave-cv { height: 120px; }
 @keyframes pb-wave-pulse { 0% { box-shadow: 0 0 0 0 rgb(var(--sp-accent-rgb) / .4); } 100% { box-shadow: 0 0 0 10px rgb(var(--sp-accent-rgb) / 0); } }
 @media (prefers-reduced-motion: reduce) { .pb-wave.is-playing .pb-wave-ico { animation: none; } }
+/* Baustein „Cover-Regal“ – 2:3-Cover im Raster, Rahmen Ticket, Infos beim Darüberfahren; Verhalten: INIT.cover (blocks.js) */
+.pb-cv { --cv-w: 170px; display: flex; flex-direction: column; gap: 16px; }
+.pb-cv.sz-s { --cv-w: 130px; } .pb-cv.sz-l { --cv-w: 220px; }
+.pb-cv-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding-bottom: 14px; border-bottom: 1px solid var(--sp-line); }
+.pb-cv-title { display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: 18px; letter-spacing: .08em; text-transform: uppercase; }
+.pb-cv-count { color: var(--sp-mute); font-family: var(--sp-font-mono); font-size: 13px; letter-spacing: 0; }
+.pb-cv-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-left: auto; }
+.pb-cv-sort { display: inline-flex; align-items: center; gap: 8px; color: var(--sp-mute); font-family: var(--sp-font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; }
+.pb-cv-sort select, .pb-cv-search { padding: 6px 10px; border-radius: 8px; border: 1px solid var(--sp-line); background: var(--sp-panel-2); color: inherit; font: inherit; font-size: 13px; text-transform: none; letter-spacing: 0; }
+.pb-cv-search { width: 180px; }
+.pb-cv-list { display: grid; grid-template-columns: repeat(auto-fill, var(--cv-w)); gap: 18px; }
+.pb-cv-item { position: relative; margin: 0; perspective: 800px; }
+.pb-cv-item[hidden] { display: none; }
+.pb-cv-card { position: relative; display: block; width: 100%; aspect-ratio: 2 / 3; padding: 0; border: 0; overflow: hidden; border-radius: 6px; background: var(--sp-panel-2); color: #fff;
+    text-align: left; text-decoration: none; cursor: pointer; font: inherit; box-shadow: 0 6px 16px rgb(0 0 0 / .35);
+    transition: transform .25s cubic-bezier(.2,.8,.2,1), box-shadow .25s; transform-style: preserve-3d; }
+/* Ticket (Feld „ticket“, .is-ticket): rundere Ecken und halbrunde Einkerbungen links/rechts auf Höhe des Abriss-Teils */
+.pb-cv.is-ticket .pb-cv-card { border-radius: 10px;
+    -webkit-mask: radial-gradient(circle 9px at 0 78%, #0000 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle 9px at 100% 78%, #0000 98%, #000) right / 51% 100% no-repeat;
+    mask: radial-gradient(circle 9px at 0 78%, #0000 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle 9px at 100% 78%, #0000 98%, #000) right / 51% 100% no-repeat; }
+.pb-cv-card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.pb-cv-noimg { position: absolute; inset: 0; display: grid; place-items: center; color: var(--sp-mute); }
+.pb-cv-card:hover, .pb-cv-card:focus-visible { transform: translateY(-6px); box-shadow: 0 16px 30px rgb(0 0 0 / .45); }
+.pb-cv-card:focus-visible { outline: 2px solid rgb(var(--sp-accent-rgb)); outline-offset: 3px; }
+/* Lichtstreifen in Akzentfarbe beim Darüberfahren */
+.pb-cv-card::after { content: ""; position: absolute; inset: -20%; z-index: 3; pointer-events: none; opacity: 0; transform: translateX(-60%);
+    background: linear-gradient(115deg, transparent 38%, rgb(255 255 255 / .35) 50%, rgb(var(--sp-accent-rgb) / .35) 54%, transparent 60%); }
+.pb-cv-card:hover::after { opacity: 1; animation: pb-cv-shine .9s ease-out forwards; }
+@keyframes pb-cv-shine { to { transform: translateX(60%); } }
+/* Abriss-Teil des Tickets: Kategorie · Datum + Barcode */
+.pb-cv-stub { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; height: 22%; padding: 8px 10px; display: flex; flex-direction: column; justify-content: center; gap: 4px;
+    background: rgb(12 13 15 / .88); border-top: 2px dashed rgb(255 255 255 / .35); }
+.pb-cv-stub b { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pb-cv-stub i { height: 12px; opacity: .8; background: repeating-linear-gradient(90deg, #fff 0 2px, transparent 2px 4px, #fff 4px 5px, transparent 5px 8px); }
+/* Titel + Zeile darunter: beim Darüberfahren (und per Tastatur) */
+.pb-cv.is-ticket .pb-cv-info { bottom: 22%; }   /* über dem Abriss-Teil */
+.pb-cv-info { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; padding: 34px 10px 10px; display: flex; flex-direction: column; gap: 2px;
+    background: linear-gradient(transparent, rgb(0 0 0 / .85)); opacity: 0; transform: translateY(12px); transition: transform .25s, opacity .25s; }
+.pb-cv-info b { font-size: 13px; line-height: 1.25; }
+.pb-cv-info small { font-family: var(--sp-font-mono); font-size: 10px; opacity: .8; letter-spacing: .05em; }
+.pb-cv-card:hover .pb-cv-info, .pb-cv-card:focus-visible .pb-cv-info { opacity: 1; transform: none; }
+/* Kennzeichen Neu / Favorit (Band über der Ecke) */
+.pb-cv-flag { position: absolute; top: 12px; right: -30px; z-index: 2; width: 110px; padding: 3px 0; transform: rotate(45deg); text-align: center;
+    font: 700 10px/1.2 var(--sp-font-mono); letter-spacing: .12em; text-transform: uppercase; }
+.pb-cv-flag.is-new { background: rgb(var(--sp-accent-rgb)); color: var(--sp-on-accent); }
+.pb-cv-flag.is-fav { background: #ffd400; color: #111; }
+.pb-cv-empty { margin: 0; color: var(--sp-mute); font-size: 14px; }
+@media (max-width: 560px) { .pb-cv .pb-cv-list { grid-template-columns: 1fr 1fr; } .pb-cv-tools { margin-left: 0; } .pb-cv-search { width: 140px; } }
+@media (hover: none) { .pb-cv-info { opacity: 1; transform: none; } }   /* Touch: kein Darüberfahren → Titel immer zeigen */
+@media (prefers-reduced-motion: reduce) { .pb-cv-card, .pb-cv-info { transition: none; } .pb-cv-card:hover::after { animation: none; opacity: 0; } }

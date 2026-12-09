@@ -490,6 +490,46 @@ var INIT = {
         upd();
     },
 
+    /* Cover-Regal: Sortieren (Menü), Suche (Titel, Kategorie, Ort), Zähler, 3D-Neigung zur Maus.
+       Die Großansicht (data-gallery) nimmt nur sichtbare Cover in der aktuellen Reihenfolge. */
+    cover: function (el) {
+        var list = $('[data-cv-list]', el), items = $$('.pb-cv-item', el), sel = $('[data-cv-sort]', el), q = $('[data-cv-q]', el);
+        var cnt = $('[data-cv-count]', el), empty = $('[data-cv-empty]', el);
+        var by = function (a, b, k) { return (a.getAttribute('data-' + k) || '').localeCompare(b.getAttribute('data-' + k) || '', 'de'); };
+        var idx = function (a, b) { return +a.getAttribute('data-i') - +b.getAttribute('data-i'); };
+        function sort() {
+            var v = sel.value;
+            items.slice().sort(function (a, b) {
+                if (v === 'new') return by(b, a, 'date') || idx(a, b);
+                if (v === 'old') return by(a, b, 'date') || idx(a, b);
+                if (v === 'cat') return by(a, b, 'cat') || by(a, b, 't');
+                if (v === 'list') return idx(a, b);
+                return by(a, b, 't') || idx(a, b);
+            }).forEach(function (it) { list.appendChild(it); });
+        }
+        function filter() {
+            var s = q.value.trim().toLowerCase(), n = 0;
+            items.forEach(function (it) {
+                var ok = !s || ['t', 'cat', 'place'].some(function (k) { return (it.getAttribute('data-' + k) || '').indexOf(s) > -1; });
+                it.hidden = !ok; if (ok) n++;
+            });
+            if (cnt) cnt.textContent = '(' + n + ')';
+            if (empty) empty.hidden = n > 0;
+        }
+        if (sel) sel.addEventListener('change', sort);
+        if (q) q.addEventListener('input', filter);
+        // 3D-Neigung zur Maus (nur mit Maus, nicht bei „weniger Bewegung“)
+        if (still || !matchMedia('(hover: hover)').matches) return;
+        items.forEach(function (it) {
+            var card = it.firstElementChild;
+            card.addEventListener('mousemove', function (e) {
+                var r = card.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
+                card.style.transform = 'translateY(-6px) rotateY(' + (x * 16).toFixed(1) + 'deg) rotateX(' + (-y * 16).toFixed(1) + 'deg)';
+            });
+            card.addEventListener('mouseleave', function () { card.style.transform = ''; });
+        });
+    },
+
     /* Musik (Waveform): Hintergrundmusik aus audio.js (window.SP_BGM).
        wave: Spitzen des ganzen Titels (einmal im Browser berechnet und gespeichert), gespielter Teil in Akzentfarbe.
        live: Balken aus dem Analyser – bis der läuft (erst nach dem ersten Klick) ruhige Wellenbewegung. */
