@@ -484,6 +484,8 @@ function panel_shell(string $mode): void
                           'theme' => (string) cfg('theme'), 'accent' => (string) cfg('accent'), 'pattern' => (string) cfg('bgPattern'),
                           // Muster-Einstellungen aus dem Design – „Standard“ bei eigenen Muster-Einstellungen einer Seite (pb_pat_opts_clean)
                           'patOpts' => (object) array_filter(settings(), fn($k) => (bool) preg_match(PB_PAT_OPT_RE, (string) $k), ARRAY_FILTER_USE_KEY)],   // Effekte für Inhalte aus Design – „Standard“ bei Seiten
+        // Musik eingestellt und an? Baustein „Musik (Waveform)“ wird nur dann zum Hinzufügen angeboten
+        'bgm'         => (bool) cfg('bgmOn') && bgm_file_ok((string) cfg('bgmFile')),
         'siteDetail'  => (string) cfg('bgDetail'),   // Detailgrad aus Design – „Standard“ bei Seiten zeigt ihn an
         'icons'       => ICONS,
         'maxUpload'   => PB_MAX_UPLOAD,

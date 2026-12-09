@@ -2360,7 +2360,7 @@
         post: 'i h l l', content: 'c3', latest: 'c3', cards: 'c3', features: 'c3', timeline: 't', events: 't', counter: 'x', pricing: 'P', faq: 'F', downloads: 'D', countdown: 'x',
         contact: 'f f F2 b', cta: 'h b', buttons: '_ bb _', row: 'c3', grid: 'g4', heading: 'a h', jumpnav: 'bbb l l', spacer: '_', html: 'k',
         hotspots: 'I d', team: 'c3', table: 'h l l l', tabs: 'd h l s', notice: 'a l', popup: 'C', map: 'I b', marquee: 'h', social: 'd b', pano: 'I', bento: 'g4', polaroid: 'i s', steps: 'c3',
-        empty: '_', loupe: 'I o', story: 'I l s', parallax: 'I h', hscroll: 'c3 s', booking: '[x x|f f b]', press: 'g4 b', live: 'a h s',
+        empty: '_', loupe: 'I o', story: 'I l s', parallax: 'I h', hscroll: 'c3 s', booking: '[x x|f f b]', press: 'g4 b', live: 'a h s', wave: 's w',
     };
     function blockThumb(type) {
         const el = h('span', { class: 'pb-bthumb', 'aria-hidden': 'true' });
@@ -2385,6 +2385,7 @@
                 case 'v': return '<i class="th-v"></i>';
                 case 'o': return '<i class="th-o"></i>';
                 case 'r': return '<span class="th-r"><i></i><i></i><i></i><i></i></span>';
+                case 'w': return '<span class="th-w">' + [35, 60, 85, 50, 95, 70, 40, 80, 55, 90, 45, 65, 30, 50].map((p) => '<i style="--h:' + p + '%"></i>').join('') + '</span>';
                 case 'C': return '<i class="th-card"></i>';
                 case 'P': return '<span class="th-c th-p"><i></i><i></i><i></i></span>';
                 case 'D': return '<span class="th-faq th-dl"><i></i><i></i><i></i></span>';
@@ -2404,9 +2405,11 @@
     // Kategorien der Bausteine (wie im Dialog): [Schlüssel, Name, Typen]; unbekannte landen unter „Weitere“
     function palCats() {
         const known = new Set(PAL_CATS.flatMap((c) => c[2]));
-        return PAL_CATS.map((c) => [c[0], c[1], c[2].filter((t) => BLOCKS[t])])
-            .concat([['more', 'Weitere', Object.keys(BLOCKS).filter((t) => !known.has(t))]]).filter((c) => c[2].length);
+        return PAL_CATS.map((c) => [c[0], c[1], c[2].filter(palOk)])
+            .concat([['more', 'Weitere', Object.keys(BLOCKS).filter((t) => palOk(t) && !known.has(t))]]).filter((c) => c[2].length);
     }
+    // Baustein zum Hinzufügen anbieten? „Musik (Waveform)“ nur, wenn unter Einstellungen → Musik eine Musik an ist (PB.bgm)
+    function palOk(t) { return !!BLOCKS[t] && (t !== 'wave' || !!PB.bgm); }
     // Suchbegriff der Spalte „Hinzufügen“ (addPanel) – bleibt beim Neuaufbau erhalten
     let DOCK_Q = '';
 
@@ -2611,7 +2614,7 @@
        Enter fügt den ersten Treffer ein. Unbekannte (neue) Bausteine landen automatisch unter „Weitere“. */
     const PAL_CATS = [
         ['start', 'Einstieg & Text', ['hero', 'reel', 'text', 'split', 'splitvideo', 'quote', 'team', 'notice', 'live', 'popup']],
-        ['media', 'Bilder & Medien', ['image', 'gallery', 'slider', 'portfolio', 'beforeafter', 'baslides', 'bento', 'polaroid', 'hotspots', 'loupe', 'story', 'parallax', 'hscroll', 'pano', 'xpano', 'video', 'instagram', 'logos']],
+        ['media', 'Bilder & Medien', ['image', 'gallery', 'slider', 'portfolio', 'beforeafter', 'baslides', 'bento', 'polaroid', 'hotspots', 'loupe', 'story', 'parallax', 'hscroll', 'pano', 'xpano', 'video', 'wave', 'instagram', 'logos']],
         ['lists', 'Inhalte & Listen', ['post', 'content', 'latest', 'cards', 'features', 'timeline', 'events', 'counter', 'steps', 'pricing', 'faq', 'table', 'tabs', 'downloads', 'press', 'countdown']],
         ['action', 'Kontakt & Aufruf', ['buttons', 'contact', 'booking', 'cta', 'map', 'social']],
         ['layout', 'Layout & Extras', ['row', 'grid', 'heading', 'jumpnav', 'marquee', 'spacer', 'empty', 'html']],
@@ -2630,6 +2633,7 @@
         parallax: 'parallax ebenen tiefe 3d scrollen bewegung hintergrund schriftzug', hscroll: 'horizontal seitlich band scroll galerie bilder wandern quer',
         booking: 'termin anfrage kalender buchung verfügbarkeit belegt frei datum shooting reservieren formular', press: 'presse download pressebilder zip auswahl auswählen herunterladen medien',
         live: 'live status heute vor ort jetzt gerade aktuell hinweis pulsierend banner event',
+        wave: 'musik waveform wellenform audio song titel sound equalizer spektrum hintergrundmusik player',
         empty: 'leer leerer platz platzhalter frei lücke spalte gruppe nebeneinander hintergrund ausblenden',
         jumpnav: 'navigation anker sprungmarke sprung inhaltsverzeichnis menü springen abschnitte übersicht toc punkte leiste',
         post: 'blog beitrag artikel bericht autor datum ausrüstung galerie teilen weitere beiträge',
@@ -2654,10 +2658,10 @@
     let PAL_CAT = 'all';
     function palette(at) {
         let recent = [];
-        try { recent = (JSON.parse(localStorage.getItem('pb-recent-blocks') || '[]') || []).filter((t) => BLOCKS[t]).slice(0, 4); } catch (e) { /* egal */ }
+        try { recent = (JSON.parse(localStorage.getItem('pb-recent-blocks') || '[]') || []).filter(palOk).slice(0, 4); } catch (e) { /* egal */ }
         const known = new Set(PAL_CATS.flatMap((c) => c[2]));
-        const cats = PAL_CATS.map((c) => [c[0], c[1], c[2].filter((t) => BLOCKS[t])])
-            .concat([['more', 'Weitere', Object.keys(BLOCKS).filter((t) => !known.has(t))]]).filter((c) => c[2].length);
+        const cats = PAL_CATS.map((c) => [c[0], c[1], c[2].filter(palOk)])
+            .concat([['more', 'Weitere', Object.keys(BLOCKS).filter((t) => palOk(t) && !known.has(t))]]).filter((c) => c[2].length);
         const add = (type) => { m.close(); addBlockAt(type, at); };   // wie Ziehen/Klick in der Bausteinleiste (weiches Einrücken)
         const tile = (type) => h('button', { type: 'button', class: 'pb-ptile', title: BLOCKS[type].desc, onclick: () => add(type) },
             blockThumb(type),   // Vorschau-Skizze statt Symbol
@@ -2675,7 +2679,7 @@
             first = null;
             const sections = [];
             if (q) {   // Suche: alle Treffer ohne Kategorien, Namens-Treffer zuerst
-                const hits = Object.keys(BLOCKS).map((t) => {
+                const hits = Object.keys(BLOCKS).filter(palOk).map((t) => {
                     const name = norm(BLOCKS[t].label), rest = norm(BLOCKS[t].desc + ' ' + (PAL_WORDS[t] || '') + ' ' + t);
                     const words = q.split(/\s+/);
                     if (!words.every((w) => name.includes(w) || rest.includes(w))) return null;
@@ -5728,6 +5732,7 @@
         try {
             const r = await api('settings_save', { body: { settings: S.set.data } });
             Object.assign(S.set, { data: r.settings, robots: r.robots, sitemap: r.sitemap, googleFile: r.googleFile || '' });
+            if (window.PB) PB.bgm = !!(r.settings.bgmOn && r.settings.bgmFile);   // Baustein „Musik (Waveform)“ anbieten
             S.dirty = false;
             if (r.settings.accent) applyAccent(r.settings.accent);
             toast('Einstellungen gespeichert – gelten sofort auf der Website');

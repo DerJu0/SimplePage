@@ -490,6 +490,102 @@ var INIT = {
         upd();
     },
 
+    /* Musik (Waveform): Hintergrundmusik aus audio.js (window.SP_BGM).
+       wave: Spitzen des ganzen Titels (einmal im Browser berechnet und gespeichert), gespielter Teil in Akzentfarbe.
+       live: Balken aus dem Analyser – bis der läuft (erst nach dem ersten Klick) ruhige Wellenbewegung. */
+    wave: function (el) {
+        var preview = d.documentElement.classList.contains('pb-preview');
+        // „Auch auf Handys“ aus → dort läuft keine Musik, also auch keine Anzeige
+        if (!preview && el.getAttribute('data-mobile') === '0' && matchMedia('(hover: none) and (pointer: coarse)').matches) { el.hidden = true; return; }
+        var cv = $('canvas', el), cx = cv.getContext('2d'), stEl = $('[data-wave-state]', el), tmEl = $('[data-wave-time]', el);
+        if (!cx) return;
+        var src = el.getAttribute('data-src'), live = el.getAttribute('data-style') === 'live', mirror = el.getAttribute('data-mirror') === '1';
+        var KEY = 'sp-wave:' + src, peaks = null, bgm = window.SP_BGM || null, data = null;
+        var W = 0, H = 0, dpr = 1, vis = true, raf = 0, loaded = false, lastSt = '';
+        var STATE = { playing: 'Läuft gerade', paused: 'Pausiert', waiting: 'Startet mit dem ersten Klick auf der Seite' };
+        var fmt = function (s) { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); };
+        var colors = function () {
+            var cs = getComputedStyle(el), a = cs.getPropertyValue('--sp-accent-rgb').trim().split(/\s+/);
+            return { acc: a.length === 3 ? 'rgb(' + a.join(',') + ')' : '#ff7a00', rest: cs.getPropertyValue('--sp-line').trim() || '#3a3d44' };
+        };
+        var col = colors();
+        function size() {
+            var r = cv.getBoundingClientRect();
+            dpr = Math.min(2, window.devicePixelRatio || 1);
+            W = Math.max(1, Math.round(r.width * dpr)); H = Math.max(1, Math.round(r.height * dpr));
+            if (cv.width !== W) cv.width = W;
+            if (cv.height !== H) cv.height = H;
+        }
+        // Spitzen des Titels: aus dem Browser-Speicher oder einmal dekodieren (300 Werte 0…1)
+        function loadPeaks() {
+            if (loaded) return; loaded = true;
+            var c = store.get(KEY);
+            if (c) { try { peaks = JSON.parse(c); draw(); return; } catch (e) { /* neu berechnen */ } }
+            var OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+            if (!OAC || !window.fetch) return;
+            fetch(src, { credentials: 'same-origin' }).then(function (r) { return r.arrayBuffer(); }).then(function (buf) {
+                var ctx = new OAC(1, 2, 44100);
+                return new Promise(function (ok, no) { ctx.decodeAudioData(buf, ok, no); });
+            }).then(function (ab) {
+                var N = 300, a = ab.getChannelData(0), b = ab.numberOfChannels > 1 ? ab.getChannelData(1) : null;
+                var step = Math.max(1, Math.floor(a.length / N)), out = [], mx = 0;
+                for (var i = 0; i < N; i++) {
+                    var m = 0, s = i * step, e = Math.min(a.length, s + step);
+                    for (var j = s; j < e; j += 8) { var v = Math.abs(a[j]); if (b) v = Math.max(v, Math.abs(b[j])); if (v > m) m = v; }
+                    out.push(m); if (m > mx) mx = m;
+                }
+                peaks = out.map(function (v) { return Math.round(Math.pow(v / (mx || 1), 0.8) * 100) / 100; });
+                store.set(KEY, JSON.stringify(peaks));
+                draw();
+            }).catch(function () { /* ohne Spitzen: gleichmäßige Wellenform */ });
+        }
+        function st() { return bgm ? bgm.state() : 'waiting'; }
+        function draw(now) {
+            if (!W) size();
+            var a = bgm && bgm.audio, dur = a && isFinite(a.duration) ? a.duration : 0, cur = a ? a.currentTime : 0;
+            var s = st(), playing = s === 'playing', t = (now || performance.now()) / 1000;
+            var bw = 3 * dpr, gap = 2 * dpr, n = Math.max(8, Math.floor((W + gap) / (bw + gap))), half = mirror ? H / 2 : H;
+            var an = live && playing && bgm ? bgm.analyser() : null;
+            if (an) { if (!data) data = new Uint8Array(an.frequencyBinCount); an.getByteFrequencyData(data); }
+            var prog = live ? (playing ? 1 : 0) : (dur ? cur / dur : 0);
+            cx.clearRect(0, 0, W, H);
+            for (var i = 0; i < n; i++) {
+                var f = i / n, v;
+                if (live) {
+                    if (an) v = data[Math.floor(Math.pow(f, 1.4) * data.length * 0.72)] / 255;   // tiefe Töne breiter, die obersten Bins sind fast leer
+                    else v = 0.12 + (playing && !still ? 0.1 * (Math.sin(f * 9 + t * 2.4) + 1) : 0.04 * (Math.sin(f * 9) + 1));
+                } else if (peaks) {
+                    var p0 = Math.floor(f * peaks.length), p1 = Math.max(p0 + 1, Math.floor((i + 1) / n * peaks.length)); v = 0;
+                    for (var k = p0; k < p1 && k < peaks.length; k++) if (peaks[k] > v) v = peaks[k];
+                } else v = 0.25 + 0.18 * Math.abs(Math.sin(f * 23)) + 0.12 * Math.abs(Math.sin(f * 7));
+                var hh = Math.max(1.5 * dpr, v * half * 0.94);
+                cx.fillStyle = (i + 0.5) / n <= prog ? col.acc : col.rest;
+                cx.fillRect(i * (bw + gap), mirror ? half - hh : H - hh, bw, mirror ? hh * 2 : hh);
+            }
+            if (s !== lastSt && stEl && !preview) { lastSt = s; stEl.textContent = STATE[s] || STATE.waiting; el.classList.toggle('is-playing', playing); }
+            if (tmEl) tmEl.textContent = dur ? fmt(cur) + ' / ' + fmt(dur) : fmt(cur);
+        }
+        function loop(now) { raf = 0; draw(now); if (vis && st() === 'playing') raf = requestAnimationFrame(loop); }
+        function kick() { if (!raf && vis) raf = requestAnimationFrame(loop); }
+        var hooked = false;
+        function hook() {   // Laufzeit ist erst nach den Metadaten bekannt; Sprünge (gespeicherte Stelle) neu zeichnen
+            if (hooked || !bgm) return; hooked = true;
+            ['loadedmetadata', 'seeked'].forEach(function (ev) { bgm.audio.addEventListener(ev, function () { draw(); }); });
+        }
+        hook();
+        d.addEventListener('sp:bgm', function () { bgm = window.SP_BGM; hook(); kick(); });
+        // Zustand der Musik wechselt (Start nach Klick, Pause im Hintergrund) → neu zeichnen bzw. Schleife starten
+        var tag = $('[data-bgm]');
+        if (tag && 'MutationObserver' in window) new MutationObserver(kick).observe(tag, { attributes: true, attributeFilter: ['data-state'] });
+        addEventListener('resize', function () { size(); col = colors(); draw(); });
+        // Hell/Dunkel umschalten ändert die Farben
+        new MutationObserver(function () { col = colors(); draw(); }).observe(d.documentElement, { attributes: true, attributeFilter: ['class'] });
+        if ('IntersectionObserver' in window) {
+            new IntersectionObserver(function (es) { vis = es[0].isIntersecting; if (vis) { if (!live) loadPeaks(); kick(); } }, { rootMargin: '300px 0px' }).observe(el);
+        } else { if (!live) loadPeaks(); }
+        size(); draw(); kick();
+    },
+
     /* Live-Status: läuft der Zeitraum ab, während die Seite offen ist → ausblenden (nicht in der Vorschau) */
     live: function (el) {
         var until = +el.getAttribute('data-until'); if (!until || d.documentElement.classList.contains('pb-preview')) return;

@@ -143,6 +143,9 @@ body.pb-app { overflow: hidden; }
 .th-k { font: 700 13px/1 var(--sp-font-mono); color: var(--sp-accent); text-align: center; }
 .th-o { width: 24px; height: 24px; border-radius: 50%; background: linear-gradient(135deg, #6f93c4, #2d3b47); }
 .th-r { display: flex; gap: 3px; justify-content: center; } .th-r i { width: 13px; height: 9px; border-radius: 2px; background: var(--sp-mute); opacity: .45; }
+/* Waveform (Baustein „Musik“): Balken unterschiedlicher Höhe, vordere in Akzentfarbe */
+.th-w { display: flex; align-items: center; gap: 2px; height: 22px; } .th-w i { flex: 1; height: var(--h); border-radius: 1px; background: var(--sp-mute); opacity: .45; }
+.th-w i:nth-child(-n+6) { background: rgb(var(--sp-accent-rgb)); opacity: .9; }
 .th-card { align-self: center; width: 22px; height: 32px; border-radius: 3px; background: linear-gradient(160deg, #c9a45c, #6f93c4 60%, #2d3b47); box-shadow: 0 0 0 1px var(--sp-line); transform: rotate(-6deg); }
 .th-gap { flex: 1; border: 1px dashed var(--sp-mute); border-radius: 3px; opacity: .5; }
 

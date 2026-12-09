@@ -49,6 +49,31 @@
         } else { playing = true; cfg.dataset.state = 'playing'; unarm(); ramp(vol); }
     }
 
+    /* Für den Baustein „Musik“ (Waveform, assets/js/blocks.js): Player, Zustand und – für „Live“ – ein Analyser.
+       Der Analyser hängt die Musik in einen AudioContext. Das geschieht erst, wenn sie schon spielt (Browser hat Ton erlaubt)
+       und der Context wirklich läuft – sonst würde die Musik stumm. Einmal verbunden bleibt es so (geht nur einmal je Element). */
+    var an = null, anCtx = null, anTry = false, anWait = 0;
+    function analyser() {
+        if (an || anTry || !playing || Date.now() < anWait) return an;
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) { anTry = true; return null; }
+        anTry = true;
+        var ctx;
+        try { ctx = new AC(); } catch (e) { return null; }
+        ctx.resume().then(function () {
+            if (ctx.state !== 'running') { ctx.close(); anTry = false; anWait = Date.now() + 5000; return; }   // später noch einmal
+            try {
+                var src = ctx.createMediaElementSource(audio), a = ctx.createAnalyser();
+                a.fftSize = 256; a.smoothingTimeConstant = 0.82;
+                src.connect(a); a.connect(ctx.destination);
+                an = a; anCtx = ctx;
+            } catch (e) { ctx.close(); }
+        }, function () { ctx.close(); anTry = false; anWait = Date.now() + 5000; });
+        return null;
+    }
+    window.SP_BGM = { audio: audio, state: function () { return cfg.dataset.state || 'waiting'; }, analyser: analyser };
+    try { document.dispatchEvent(new CustomEvent('sp:bgm')); } catch (e) { /* alter Browser */ }
+
     setInterval(save, 2000);
     window.addEventListener('pagehide', save);
     document.addEventListener('visibilitychange', function () {
@@ -56,6 +81,7 @@
             if (playing && !audio.paused) { save(); hiddenPause = true; audio.pause(); cfg.dataset.state = 'paused'; }
         } else if (hiddenPause) {
             hiddenPause = false;
+            if (anCtx && anCtx.state !== 'running') anCtx.resume();   // Safari unterbricht den Context im Hintergrund
             audio.play().then(function () { cfg.dataset.state = 'playing'; }, function () { playing = false; cfg.dataset.state = 'waiting'; arm(); });
         } else if (!playing) start();
     });

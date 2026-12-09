@@ -34,7 +34,7 @@ const PB_GRID_OPTIONS = [
    Erlaubt sind Bausteine, die in eine Spalte passen – keine Raster/Gruppen (keine Verschachtelung), keine bildschirmfüllenden
    Scroll-Bausteine, keine Formulare/Pop-ups (die werden vor der Ausgabe auf oberster Ebene verarbeitet). */
 const PB_GROUP_TYPES = ['text', 'heading', 'quote', 'image', 'video', 'split', 'buttons', 'cta', 'notice', 'counter', 'countdown',
-    'social', 'loupe', 'live', 'polaroid', 'steps', 'faq', 'table', 'map', 'logos', 'beforeafter', 'slider', 'spacer', 'empty'];
+    'social', 'loupe', 'live', 'polaroid', 'steps', 'faq', 'table', 'map', 'logos', 'beforeafter', 'slider', 'spacer', 'empty', 'wave'];
 // Bild-Bausteine: in der Gruppe randlos über die ganze Spaltenhöhe
 const PB_GROUP_MEDIA = ['image', 'video', 'loupe'];
 // Spaltenbreite je Baustein (Anteil der Zeile; auto = teilt sich den Rest)
@@ -1030,6 +1030,20 @@ const BLOCKS = [
             ['key' => 'color',  'type' => 'select',   'label' => 'Farbe des Punkts', 'default' => 'red', 'options' => ['red' => 'Rot (Live)', 'accent' => 'Akzentfarbe', 'green' => 'Grün']],
         ],
     ],
+    // Musik: zeigt die Hintergrundmusik (Einstellungen → Musik) als Waveform – nur sichtbar, solange dort Musik an ist (pb_wave_track)
+    'wave' => [
+        'label' => 'Musik (Waveform)', 'icon' => 'music', 'desc' => 'Zeigt die laufende Hintergrundmusik als Waveform – nur aktiv, wenn unter Einstellungen → Musik eine Musik eingestellt ist',
+        'fields' => [
+            ['key' => 'kicker', 'type' => 'text',     'label' => 'Kleine Überzeile', 'default' => 'Musik'],
+            ['key' => 'title',  'type' => 'text',     'label' => 'Überschrift (optional)', 'default' => ''],
+            ['key' => 'track',  'type' => 'text',     'label' => 'Name des Titels (frei änderbar, leer = kein Name – der Dateiname wird nie angezeigt)', 'default' => 'Hintergrundmusik'],
+            ['key' => 'style',  'type' => 'select',   'label' => 'Darstellung', 'default' => 'wave', 'main' => true,
+                'options' => ['wave' => 'Waveform des ganzen Titels – füllt sich mit dem Fortschritt', 'live' => 'Live – Balken bewegen sich zur Musik']],
+            ['key' => 'height', 'type' => 'select',   'label' => 'Höhe', 'default' => 'm', 'options' => ['s' => 'Flach', 'm' => 'Mittel', 'l' => 'Hoch']],
+            ['key' => 'mirror', 'type' => 'checkbox', 'label' => 'Gespiegelt (Balken nach oben und unten)', 'default' => true],
+            ['key' => 'time',   'type' => 'checkbox', 'label' => 'Laufzeit anzeigen (z. B. 1:23 / 3:45)', 'default' => true],
+        ],
+    ],
 ];
 
 /* =====================================================================
@@ -1442,6 +1456,17 @@ function pb_block_navlabel(array $b): string
         if ($v !== '') return mb_substr($v, 0, 60);
     }
     return '';
+}
+
+/** Hintergrundmusik für den Baustein „Musik“: ['src' => Adresse] – null, wenn unter Einstellungen → Musik nichts an ist
+ *  (dann bleibt der Baustein auf der Website ausgeblendet). Der Dateiname wird bewusst nie angezeigt. */
+function pb_wave_track(): ?array
+{
+    $f = (string) cfg('bgmFile');
+    if (!cfg('bgmOn') || !function_exists('bgm_file_ok') || !bgm_file_ok($f)) {
+        return null;
+    }
+    return ['src' => asset($f)];
 }
 
 function pb_head(array $d, string $tag = 'h2'): string
@@ -3559,6 +3584,28 @@ function pb_render_block(array $b, int $i): string
                         : (!empty($d['clear']) ? 'Bleibt auf der Website leer – durchsichtig, der Seitenhintergrund ist zu sehen' : 'Bleibt auf der Website leer – mit der Fläche der Gruppe')) . '</small></span></div>';
             }
             break;
+
+        case 'wave':   // Musik als Waveform: nur mit eingestellter Musik (live sonst nichts, Vorschau mit Hinweis)
+            $wTrack = pb_wave_track();
+            if ($wTrack === null) {
+                if (!empty($GLOBALS['PB_PREVIEW'])) {
+                    echo '<section class="panel"' . $attr . '><div class="pb-empty">' . icon('music') . '<span>Musik: Unter Einstellungen → Musik ist keine Musik an. Auf der Website bleibt dieser Baustein ausgeblendet, bis dort eine Musik eingestellt und eingeschaltet ist.</span></div></section>';
+                }
+                break;
+            }
+            $wName = trim((string) $d['track']);   // frei wählbar, leer = kein Name (nie der Dateiname)
+            $wStyle = $d['style'] === 'live' ? 'live' : 'wave';
+            $wH = in_array($d['height'], ['s', 'm', 'l'], true) ? $d['height'] : 'm'; ?>
+<section class="panel pb-wave h-<?= $wH ?>" data-spb="wave" data-js="<?= e(asset('assets/js/blocks.js')) ?>" data-src="<?= e($wTrack['src']) ?>" data-style="<?= $wStyle ?>" data-mirror="<?= !empty($d['mirror']) ? '1' : '0' ?>" data-mobile="<?= cfg('bgmMobile') ? '1' : '0' ?>"<?= $attr ?>>
+    <?= pb_head($d) ?>
+    <div class="pb-wave-bar">
+        <span class="pb-wave-ico" aria-hidden="true"><?= icon('music') ?></span>
+        <span class="pb-wave-name"><?php if ($wName !== ''): ?><b><?= e($wName) ?></b><?php endif; ?><small data-wave-state><?= !empty($GLOBALS['PB_PREVIEW']) ? 'Vorschau – auf der Website läuft hier die Musik mit' : 'Startet mit dem ersten Klick auf der Seite' ?></small></span>
+        <?php if (!empty($d['time'])): ?><span class="pb-wave-time mono" data-wave-time>0:00</span><?php endif; ?>
+    </div>
+    <canvas class="pb-wave-cv" aria-hidden="true"></canvas>
+</section>
+<?php       break;
 
         case 'spacer':
             $hD = (int) ($d['height'] ?? 80);

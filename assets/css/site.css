@@ -2379,3 +2379,19 @@ html.dark .pb-logos.is-gray .pb-wall-tile img { filter: grayscale(1) brightness(
 .pb-live-btn { flex-shrink: 0; }
 @media (max-width: 560px) { .pb-live { flex-wrap: wrap; } .pb-live-txt { flex: 1 1 calc(100% - 28px); } .pb-live-btn { margin-left: 28px; } }
 @media (prefers-reduced-motion: reduce) { .pb-live-dot::after { animation: none; } .pb-st-img { transition: opacity .3s; transform: none !important; } }
+
+/* Baustein „Musik“ (Waveform) – Hintergrundmusik als Balken, Verhalten in blocks.js (wave) */
+.pb-wave { display: flex; flex-direction: column; gap: 14px; }
+.pb-wave-bar { display: flex; align-items: center; gap: 12px; }
+.pb-wave-ico { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: rgb(var(--sp-accent-rgb) / .14); color: rgb(var(--sp-accent-rgb)); }
+.pb-wave-ico .ico { width: 20px; height: 20px; }
+.pb-wave.is-playing .pb-wave-ico { animation: pb-wave-pulse 1.8s ease-out infinite; }
+.pb-wave-name { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pb-wave-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pb-wave-name small { color: var(--sp-mute); font-size: 12px; }
+.pb-wave-time { flex: none; color: var(--sp-mute); font-family: var(--sp-font-mono); font-size: 12px; font-variant-numeric: tabular-nums; }
+.pb-wave-cv { display: block; width: 100%; height: 72px; }
+.pb-wave.h-s .pb-wave-cv { height: 40px; }
+.pb-wave.h-l .pb-wave-cv { height: 120px; }
+@keyframes pb-wave-pulse { 0% { box-shadow: 0 0 0 0 rgb(var(--sp-accent-rgb) / .4); } 100% { box-shadow: 0 0 0 10px rgb(var(--sp-accent-rgb) / 0); } }
+@media (prefers-reduced-motion: reduce) { .pb-wave.is-playing .pb-wave-ico { animation: none; } }
