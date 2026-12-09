@@ -83,12 +83,18 @@ curl -H "Authorization: Bearer sp_…" https://example.com/api/v1/posts
 
 Der Schlüssel erscheint nur einmal beim Anlegen; gespeichert wird nur seine SHA-256-Prüfsumme. Rechte gibt es je Bereich, höchstens 1000 Abrufe pro Stunde und Schlüssel. Ausgegeben wird nur, was ohnehin öffentlich auf der Website steht.
 
-**Webhooks** – melden *Blogbeitrag veröffentlicht*, *Seite veröffentlicht*, *Neue Kontaktanfrage* und *Neue Terminanfrage*:
+**Webhooks** – melden Ereignisse aus drei Bereichen:
 
-- **Discord**: Nachricht mit Bild in der Akzentfarbe (Webhook-Adresse aus Discord einfügen)
+- **Blog**: online gegangen (auch geplante zum Zeitpunkt), als Entwurf gespeichert (einmal, nicht bei jedem Speichern), geplant (erneut nur bei neuem Datum), Online-Beitrag geändert (höchstens alle 15 Minuten je Beitrag)
+- **Seiten**: Seite online gegangen (ohne Passwort-Seiten)
+- **Anfragen**: neue Kontaktanfrage, neue Terminanfrage
+
+Formate:
+
+- **Discord**: Nachricht in der Akzentfarbe mit Bild und Firmenlogo. Bilder der eigenen Website gehen als Datei-Anhang mit (bis 8 MB) – Discord muss sie nicht selbst abholen, das klappt auch mit Bildschutz oder lokal. Die Adresse muss genau `https://discord.com/api/webhooks/<Zahl>/<Schlüssel>` sein; doppelt eingefügte Adressen werden abgelehnt.
 - **JSON**: `{event, label, time, site, data}` mit den Kopfzeilen `X-SP-Event`, `X-SP-Delivery` und `X-SP-Signature: sha256=<HMAC-SHA256 des Inhalts mit dem Geheimnis>`
 
-Personenbezogene Inhalte (Name, E-Mail, Nachricht) gehen nur mit, wenn das beim Webhook eingeschaltet ist. Gesendet wird im Hintergrund; schlägt es fehl, folgen neue Versuche nach 1, 5, 15, 60 Minuten und 6 Stunden. Ziele nur über `https://`.
+Personenbezogene Inhalte (Name, E-Mail, Nachricht) gehen nur mit, wenn das beim Webhook eingeschaltet ist. Gesendet wird im Hintergrund; schlägt es fehl, folgen neue Versuche nach 1, 5, 15, 60 Minuten und 6 Stunden. Fehlgeschlagene Zustellungen lassen sich im Protokoll auch von Hand erneut senden (mit der aktuellen Adresse des Webhooks); das Protokoll zeigt außerdem, ob eine Meldung ein Bild enthielt. Ziele nur über `https://`.
 
 **Baustein „API-Daten“** – zeigt JSON einer fremden API als Karten, Liste, Tabelle oder Kennzahlen. Der Server ruft ab (eine Anmelde-Kopfzeile bleibt geheim), nur `http/https` auf Port 80/443, keine internen Netzadressen, keine Weiterleitungen, höchstens 2 MB; Zwischenspeicher in `storage/apicache/`.
 

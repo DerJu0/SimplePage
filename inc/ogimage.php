@@ -121,7 +121,7 @@ function og_card(string $title, string $kicker = '', string $image = '', string 
     if (is_file(ROOT . '/' . $rel)) {
         return $rel;
     }
-    @ini_set('memory_limit', '512M');
+    if (function_exists('ini_set')) @ini_set('memory_limit', '512M');   // auf manchen Webhostings gesperrt
     $W = OG_W;
     $H = OG_H;
     $FT = og_font(OG_F_TITLE);
@@ -276,8 +276,11 @@ function og_card(string $title, string $kicker = '', string $image = '', string 
     // Fuß: Logo, Name + Slogan, Adresse
     imagefilledrectangle($im, 72, $H - 118, 132, $H - 58, $c([5, 5, 6]));
     imagerectangle($im, 72, $H - 118, 132, $H - 58, $c($acc, .9));
-    if (($lg = @imagecreatefrompng(ROOT . '/' . brand_logo()))) {
-        imagecopyresampled($im, $lg, 78, $H - 98, 0, 0, 48, (int) round(48 * imagesy($lg) / imagesx($lg)), imagesx($lg), imagesy($lg));
+    if (($lg = @imagecreatefrompng(ROOT . '/' . brand_logo()))) {   // ins 60er-Quadrat eingepasst (max. 46 px), mittig
+        $ls = min(46 / imagesx($lg), 46 / imagesy($lg));
+        $lw = (int) max(1, round(imagesx($lg) * $ls));
+        $lh = (int) max(1, round(imagesy($lg) * $ls));
+        imagecopyresampled($im, $lg, 102 - intdiv($lw, 2), $H - 88 - intdiv($lh, 2), 0, 0, $lw, $lh, imagesx($lg), imagesy($lg));
         imagedestroy($lg);
     }
     $txt(20, 150, $H - 92, $white, $FB, mb_strtoupper($site));
@@ -328,7 +331,7 @@ function og_copy(string $rel): string
     if (is_file(ROOT . '/' . $out)) {
         return $out;
     }
-    @ini_set('memory_limit', '512M');
+    if (function_exists('ini_set')) @ini_set('memory_limit', '512M');   // auf manchen Webhostings gesperrt
     $img = og_load($src);
     if (!$img) {
         return '';

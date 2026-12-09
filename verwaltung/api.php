@@ -482,8 +482,15 @@ switch ("$method $action") {
                 $data['date'] = date('Y-m-d');
             }
         }
+        $whOld = $c === 'posts' && $id ? entry($c, $id) : null;   // Stand vor dem Speichern (Webhooks: Entwurf/geplant/geändert)
         try {
             $id = entry_save($c, $id, $data, !empty($body['visible']));
+            if ($c === 'posts') {   // Webhooks nach der Antwort (inc/webhooks.php: wh_post_saved)
+                $whArgs = [$id, $whOld, $data, !empty($body['visible'])];
+                register_shutdown_function(function () use ($whArgs) {
+                    try { require_once ROOT . '/inc/webhooks.php'; wh_post_saved(...$whArgs); } catch (Throwable $e) { error_log('SimplePage Webhook Blog: ' . $e->getMessage()); }
+                });
+            }
             // Adresse eines Beitrags geändert → seine Seite aus Bausteinen (blog/<adresse>) zieht mit
             if ($c === 'posts' && ($own ?? '') !== '' && $own !== $data['slug']) {
                 if (($pg = pb_load('blog/' . $own)) && !pb_load('blog/' . $data['slug'])) {
@@ -1212,6 +1219,12 @@ switch ("$method $action") {
         require_once ROOT . '/inc/webhooks.php';
         wh_delete((string) ($body['id'] ?? ''));
         pb_json(['ok' => true, 'webhooks' => wh_admin_list(), 'log' => wh_log(30)]);   // Zustellungen des Webhooks sind mit weg
+
+    case 'POST webhook_retry':   // fehlgeschlagene Zustellung erneut senden (z. B. nach dem Korrigieren der Adresse)
+        require_once ROOT . '/inc/webhooks.php';
+        $res = wh_retry((int) ($body['id'] ?? 0));
+        if (!$res) pb_json(['error' => 'Diese Zustellung lässt sich nicht erneut senden.'], 404);
+        pb_json(['ok' => true, 'result' => $res, 'webhooks' => wh_admin_list(), 'log' => wh_log(30)]);
 
     case 'POST webhook_test':   // Testnachricht sofort senden und das Ergebnis zeigen
         require_once ROOT . '/inc/webhooks.php';

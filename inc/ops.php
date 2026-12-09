@@ -142,7 +142,7 @@ const AUDIT_LABELS = [
     'verwaltung:privacy_export' => 'Datenauskunft erstellt (DSGVO)', 'verwaltung:cpanel_test' => 'cPanel-Verbindung getestet',
     'verwaltung:api_toggle' => 'API an-/ausgeschaltet', 'verwaltung:api_key_create' => 'API-Schlüssel angelegt', 'verwaltung:api_key_update' => 'API-Schlüssel geändert',
     'verwaltung:api_key_delete' => 'API-Schlüssel gelöscht', 'verwaltung:webhook_save' => 'Webhook gespeichert', 'verwaltung:webhook_delete' => 'Webhook gelöscht',
-    'verwaltung:webhook_test' => 'Webhook-Testnachricht gesendet',
+    'verwaltung:webhook_test' => 'Webhook-Testnachricht gesendet', 'verwaltung:webhook_retry' => 'Webhook-Zustellung erneut gesendet',
     'konto:login' => 'Angemeldet', 'konto:logout' => 'Abgemeldet', 'verwaltung:logout' => 'Abgemeldet',
     'fileserver:mkdir' => 'Ordner angelegt', 'fileserver:upload_init' => 'Datei hochgeladen', 'fileserver:rename' => 'Umbenannt', 'fileserver:move' => 'Verschoben',
     'fileserver:delete' => 'Gelöscht', 'fileserver:share_create' => 'Freigabe-Link erstellt', 'fileserver:share_delete' => 'Freigabe-Link gelöscht',

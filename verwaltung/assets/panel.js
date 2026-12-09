@@ -5975,6 +5975,26 @@
         return { set, el: h('div', { class: 'pb-integ-checks' }, Object.entries(opts).map(([k, l]) => h('label', { class: 'pb-integ-check' },
             h('input', { type: 'checkbox', checked: set.has(k), onchange: (e) => { if (e.target.checked) set.add(k); else set.delete(k); } }), h('span', null, l)))) };
     };
+    // Webhook-Ereignisse gruppiert (Blog · Seiten · Anfragen) mit kurzer Beschriftung und Erklärung
+    const WH_GROUPS = [
+        ['Blog', { 'post.published': ['Online gegangen', 'Wenn ein Beitrag online geht – auch ein geplanter zu seinem Zeitpunkt.'],
+            'post.draft': ['Als Entwurf gespeichert', 'Einmal, wenn ein Beitrag zum Entwurf wird (neu angelegt oder von „Online“ zurückgestellt) – nicht bei jedem Speichern.'],
+            'post.scheduled': ['Geplant', 'Wenn ein Beitrag online geschaltet wird, aber ein Datum in der Zukunft hat (erneut nur bei neuem Datum).'],
+            'post.updated': ['Online-Beitrag geändert', 'Wenn ein schon veröffentlichter Beitrag erneut gespeichert wird – höchstens alle 15 Minuten je Beitrag.'] }],
+        ['Seiten', { 'page.published': ['Seite online gegangen', 'Wenn eine Seite (ohne Passwort) online geht – auch geplante zum Zeitpunkt.'] }],
+        ['Anfragen', { 'contact.received': ['Neue Kontaktanfrage', 'Über das Kontaktformular.'], 'booking.received': ['Neue Terminanfrage', 'Über den Baustein „Termin-Anfrage“.'] }],
+    ];
+    const integEventChecks = (all, sel) => {
+        const set = new Set(sel || []);
+        const known = new Set(WH_GROUPS.flatMap(([, ev]) => Object.keys(ev)));
+        const groups = WH_GROUPS.concat([['Weitere', Object.fromEntries(Object.keys(all).filter((k) => !known.has(k)).map((k) => [k, [all[k], '']]))]])
+            .filter(([, ev]) => Object.keys(ev).some((k) => k in all));
+        return { set, el: h('div', { class: 'pb-integ-groups' }, groups.map(([title, ev]) => h('div', { class: 'pb-integ-group' },
+            h('span', { class: 'pb-integ-gtitle' }, title),
+            h('div', { class: 'pb-integ-checks' }, Object.entries(ev).filter(([k]) => k in all).map(([k, [label, tip]]) => h('label', { class: 'pb-integ-check', title: tip || null },
+                h('input', { type: 'checkbox', checked: set.has(k), onchange: (e) => { if (e.target.checked) set.add(k); else set.delete(k); } }),
+                h('span', null, label), tip ? h('i', { class: 'pb-tri-tip', 'aria-hidden': 'true' }, 'i') : null)))))) };
+    };
     const copyBtn = (text, label) => btn(label || 'Kopieren', 'copy', async () => { try { await navigator.clipboard.writeText(text); toast('Kopiert'); } catch (e) { prompt('Zum Kopieren:', text); } }, 'btn-ghost pb-sm');
     const closeTop = () => { const b = document.querySelectorAll('.pb-backdrop'); if (b.length) b[b.length - 1].remove(); };
 
@@ -6040,8 +6060,9 @@
         function hookDialog(w) {   // w = null: neuer Webhook
             let format = w ? w.format : 'discord';
             const name = h('input', { class: 'input', type: 'text', maxlength: '60', value: w ? w.name : '', placeholder: 'z. B. Discord #website' });
-            const url = h('input', { class: 'input mono', type: 'url', value: w ? w.url : '', placeholder: 'https://discord.com/api/webhooks/…' });
-            const ev = integChecks(W.events, w ? w.events : ['post.published', 'contact.received', 'booking.received']);
+            // Klick ins Feld markiert alles → Einfügen ersetzt die alte Adresse statt sie zu verdoppeln
+            const url = h('input', { class: 'input mono', type: 'url', value: w ? w.url : '', placeholder: 'https://discord.com/api/webhooks/…', onfocus: (e) => e.target.select() });
+            const ev = integEventChecks(W.events, w ? w.events : ['post.published', 'contact.received', 'booking.received']);
             let details = w ? !!w.details : false, active = w ? !!w.active : true, newSecret = false;
             const fmtHint = h('p', { class: 'hint' });
             const secretBox = h('div');
@@ -6068,7 +6089,7 @@
                 secretBox), [
                 btn('Abbrechen', null, () => m.close()),
                 btn('Speichern', 'check', async () => {
-                    const r = await call('webhook_save', { id: w ? w.id : '', name: name.value, hookUrl: url.value.trim(), format, events: [...ev.set], details, active, newSecret }, 'Webhook gespeichert');
+                    const r = await call('webhook_save', { id: w ? w.id : '', name: name.value, hookUrl: url.value.replace(/\s+/g, ''), format, events: [...ev.set], details, active, newSecret }, 'Webhook gespeichert');
                     if (r) m.close();
                 }, 'btn-primary')], { cls: 'pb-modal-wide' });
         }
@@ -6082,7 +6103,8 @@
                     h('span', { class: 'pb-row-txt' }, h('b', null, w.name),
                         h('small', null, (w.format === 'discord' ? 'Discord' : 'JSON') + ' · ' + evShort(w.events) + (w.details ? ' · mit personenbezogenen Inhalten' : '')),
                         h('small', null, w.stats.sent + ' zugestellt' + (w.stats.failed ? ' · ' + w.stats.failed + ' ausstehend' : '') + (w.stats.dead ? ' · ' + w.stats.dead + ' aufgegeben' : '') + (w.stats.last ? ' · zuletzt ' + whenFull(w.stats.last.replace(' ', 'T')) : ''))),
-                    h('span', { class: 'pb-pill is-' + (w.active ? 'ok' : 'draft') }, w.active ? 'Aktiv' : 'Pausiert'),
+                    w.urlOk === false ? h('span', { class: 'pb-pill is-err', title: 'Die gespeicherte Adresse ist ungültig (z. B. doppelt eingefügt) – Bearbeiten, Feld leeren, Adresse einmal einfügen.' }, 'Adresse ungültig')
+                        : h('span', { class: 'pb-pill is-' + (w.active ? 'ok' : 'draft') }, w.active ? 'Aktiv' : 'Pausiert'),
                     h('span', { class: 'pb-prow-actions' },
                         iconBtn('bolt', 'Testnachricht senden', async () => {
                             const r = await call('webhook_test', { id: w.id });
@@ -6095,8 +6117,12 @@
                 W.log.length ? h('div', { class: 'pb-integ-log' }, h('b', null, 'Letzte Zustellungen'),
                     h('div', { class: 'pb-plist' }, W.log.map((l) => h('div', { class: 'pb-prow' },
                         h('span', { class: 'pb-row-txt' }, h('b', null, l.label + ' → ' + l.hook),
-                            h('small', null, whenFull(l.created.replace(' ', 'T')) + (l.attempts > 1 ? ' · ' + l.attempts + ' Versuche' : '') + (l.code ? ' · HTTP ' + l.code : '') + (l.error && l.status !== 'sent' ? ' · ' + l.error : '') + (l.next && l.status === 'failed' ? ' · nächster Versuch ' + whenFull(l.next.replace(' ', 'T')) : ''))),
-                        h('span', { class: 'pb-pill is-' + (ST[l.status] || ST.pending)[1] }, (ST[l.status] || ST.pending)[0]))))) : null);
+                            h('small', null, whenFull(l.created.replace(' ', 'T')) + (l.img ? ' · mit Bild' : ' · ohne Bild') + (l.attempts > 1 ? ' · ' + l.attempts + ' Versuche' : '') + (l.code ? ' · HTTP ' + l.code : '') + (l.error && l.status !== 'sent' ? ' · ' + l.error : '') + (l.next && l.status === 'failed' ? ' · nächster Versuch ' + whenFull(l.next.replace(' ', 'T')) : ''))),
+                        h('span', { class: 'pb-pill is-' + (ST[l.status] || ST.pending)[1] }, (ST[l.status] || ST.pending)[0]),
+                        ['failed', 'dead'].includes(l.status) ? h('span', { class: 'pb-prow-actions' }, iconBtn('redo', 'Erneut senden (mit der aktuellen Adresse des Webhooks)', async () => {
+                            const r = await call('webhook_retry', { id: l.id });
+                            if (r && r.result) toast(r.result.status === 'sent' ? 'Zugestellt' : 'Wieder fehlgeschlagen: ' + (r.result.error || 'HTTP ' + r.result.code), r.result.status === 'sent' ? 'ok' : 'err');
+                        })) : null)))) : null);
         }
         api('integrations').then((r) => { W = { webhooks: r.webhooks, events: r.events, log: r.log }; draw(); }, (e) => wrap.replaceChildren(h('p', { class: 'hint' }, e.message)));
         return wrap;

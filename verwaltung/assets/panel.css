@@ -878,6 +878,11 @@ html.pb-dd-active .pb-pv-ui { display: none; }
 .pb-integ-check input { width: 16px; height: 16px; accent-color: rgb(var(--sp-accent-rgb)); }
 .pb-integ-log { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
 .pb-integ .pb-tools { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+/* Webhook-Dialog: Ereignisse nach Bereichen gruppiert */
+.pb-integ-groups { display: flex; flex-direction: column; gap: 12px; }
+.pb-integ-group { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--sp-line); border-radius: 12px; }
+.pb-integ-gtitle { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--sp-mute); font-weight: 600; }
+.pb-integ-check .pb-tri-tip { margin-left: 2px; }
 /* Einstellungen → Backup */
 .pb-bk { display: flex; flex-direction: column; gap: 12px; }
 .pb-bk-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
