@@ -28,6 +28,12 @@ if ($method === 'POST' && !pb_csrf_ok($_SERVER['HTTP_X_CSRF'] ?? ($_POST['csrf']
 if ($method === 'POST' && in_array($action, ['save', 'delete', 'entry_save', 'entry_delete', 'entry_reorder', 'settings_save'], true)) {
     register_shutdown_function('seo_files_write');
 }
+// Webhooks: neu veröffentlichte Blogbeiträge/Seiten gleich nach dem Speichern melden (inc/webhooks.php)
+if ($method === 'POST' && in_array($action, ['save', 'entry_save', 'entry_bulk', 'post_page'], true)) {
+    register_shutdown_function(function () {
+        try { require_once ROOT . '/inc/webhooks.php'; if (wh_cfg()['hooks']) wh_scan(); } catch (Throwable $e) { error_log('SimplePage Webhook-Scan: ' . $e->getMessage()); }
+    });
+}
 $body = [];
 if ($method === 'POST' && str_contains($_SERVER['CONTENT_TYPE'] ?? '', 'application/json')) {
     $body = json_decode((string) file_get_contents('php://input'), true) ?: [];
@@ -1163,6 +1169,62 @@ switch ("$method $action") {
     case 'POST mail_delete':
         db()->prepare('DELETE FROM sp_mail_queue WHERE id = ?')->execute([(int) ($body['id'] ?? 0)]);
         pb_json(['ok' => true]);
+
+    /* ---------- API und Webhooks (nur Administratoren, nicht in $NEED; inc/publicapi.php, inc/webhooks.php) ---------- */
+    case 'GET integrations':
+        require_once ROOT . '/inc/publicapi.php';
+        require_once ROOT . '/inc/webhooks.php';
+        pb_json(['api' => api_admin(), 'webhooks' => wh_admin_list(), 'events' => WH_EVENTS, 'log' => wh_log(30)]);
+
+    case 'POST api_toggle':
+        require_once ROOT . '/inc/publicapi.php';
+        $c = api_cfg();
+        $c['on'] = !empty($body['on']);
+        api_cfg_write($c);
+        pb_json(['ok' => true, 'api' => api_admin()]);
+
+    case 'POST api_key_create':
+        require_once ROOT . '/inc/publicapi.php';
+        try {
+            [$plain, $row] = api_key_create((string) ($body['name'] ?? ''), (array) ($body['scopes'] ?? []));
+        } catch (RuntimeException $e) {
+            pb_json(['error' => $e->getMessage()], 400);
+        }
+        pb_json(['ok' => true, 'secretKey' => $plain, 'row' => $row, 'api' => api_admin()]);   // Schlüssel nur in dieser Antwort
+
+    case 'POST api_key_update':
+        require_once ROOT . '/inc/publicapi.php';
+        api_key_update((string) ($body['id'] ?? ''), array_intersect_key($body, array_flip(['name', 'scopes', 'active'])));
+        pb_json(['ok' => true, 'api' => api_admin()]);
+
+    case 'POST api_key_delete':
+        require_once ROOT . '/inc/publicapi.php';
+        api_key_delete((string) ($body['id'] ?? ''));
+        pb_json(['ok' => true, 'api' => api_admin()]);
+
+    case 'POST webhook_save':   // Adresse kommt als „hookUrl“ (wird nicht ins Änderungsprotokoll geschrieben)
+        require_once ROOT . '/inc/webhooks.php';
+        [$ok, $res] = wh_save(['url' => (string) ($body['hookUrl'] ?? '')] + array_intersect_key($body, array_flip(['id', 'name', 'format', 'events', 'details', 'active', 'newSecret'])));
+        if (!$ok) pb_json(['error' => $res], 400);
+        pb_json(['ok' => true, 'webhooks' => wh_admin_list()]);
+
+    case 'POST webhook_delete':
+        require_once ROOT . '/inc/webhooks.php';
+        wh_delete((string) ($body['id'] ?? ''));
+        pb_json(['ok' => true, 'webhooks' => wh_admin_list(), 'log' => wh_log(30)]);   // Zustellungen des Webhooks sind mit weg
+
+    case 'POST webhook_test':   // Testnachricht sofort senden und das Ergebnis zeigen
+        require_once ROOT . '/inc/webhooks.php';
+        $hid = (string) ($body['id'] ?? '');
+        $site = (string) (cfg('siteName') ?: 'SimplePage');
+        if (!wh_emit('test', ['title' => 'Testnachricht von ' . $site, 'text' => 'Wenn du das liest, ist der Webhook richtig eingerichtet.', 'url' => wh_abs(''),
+            'image' => wh_preview_img($site, 'Startseite', '', (string) cfg('description'), ''),   // Bild wie beim Teilen der Startseite
+            'fields' => ['Gesendet' => date('d.m.Y H:i')], 'private' => ['Beispiel (nur mit personenbezogenen Inhalten)' => 'Max Mustermann']], $hid)) {
+            pb_json(['error' => 'Webhook nicht gefunden.'], 404);
+        }
+        wh_run(5);
+        $last = wh_log(1)[0] ?? null;
+        pb_json(['ok' => true, 'result' => $last, 'webhooks' => wh_admin_list(), 'log' => wh_log(30)]);
 }
 
 pb_json(['error' => 'Unbekannte Aktion.'], 400);

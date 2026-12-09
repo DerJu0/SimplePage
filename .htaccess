@@ -13,6 +13,10 @@ AddDefaultCharset UTF-8
 <IfModule mod_rewrite.c>
     RewriteEngine On
 
+    # API (/api/v1/…, inc/publicapi.php): Kopfzeile „Authorization: Bearer …“ an PHP weiterreichen (bei CGI/FPM sonst verloren)
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule ^ - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
     # HTTPS erzwingt SimplePage in PHP (inc/config.php, abschaltbar mit FORCE_HTTPS=0 in der .env).
     # Wer es schon hier im Webserver erzwingen möchte, entfernt die # vor den drei Zeilen:
     # RewriteCond %{HTTPS} !=on

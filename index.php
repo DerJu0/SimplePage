@@ -103,6 +103,13 @@ if ($ROUTE === 'sitemap.xml') {
     exit;
 }
 
+// Eigene API (/api/v1/…, Einstellungen → Schnittstellen → API): JSON, eigener Schlüssel statt Anmeldung – vor Bildschutz und
+// Wartungsseite (ohne Datenbank antwortet sie selbst mit 503 als JSON)
+if ($ROUTE === 'api' || str_starts_with($ROUTE, 'api/')) {
+    require __DIR__ . '/inc/publicapi.php';
+    api_handle($ROUTE);
+}
+
 // Datenbank nicht erreichbar: Wartungsseite (503) statt leerer Seite
 if (!db_ok()) {
     sp_error_page(503);

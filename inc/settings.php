@@ -84,7 +84,7 @@ function google_file_note(): array
 const CAP_LEVELS_UI = ['off' => 'Aus', 'invisible' => 'Unsichtbar – läuft im Hintergrund, nur bei Verdacht sichtbar', 'normal' => 'Normal – ein Klick, Zusatzaufgabe nur bei Verdacht', 'strict' => 'Streng – immer „Bild scharf stellen“'];
 
 /** Einstellungs-Gruppen nur für Administratoren (Verwaltung → Einstellungen) */
-const SETTINGS_ADMIN_GROUPS = ['backup', 'mail', 'audit', 'live', 'privacy', 'security'];
+const SETTINGS_ADMIN_GROUPS = ['backup', 'mail', 'audit', 'live', 'privacy', 'security', 'api', 'webhooks'];
 
 function settings_schema(): array
 {
@@ -222,6 +222,9 @@ function settings_schema(): array
                 'options' => ['30' => '30 Tage', '90' => '90 Tage', '180' => '180 Tage', '365' => '1 Jahr', '0' => 'Unbegrenzt']],
         ]],
         'mail' => ['label' => 'E-Mail-Versand', 'icon' => 'mail', 'desc' => 'Warteschlange: versendete und fehlgeschlagene E-Mails, erneut senden.', 'fields' => []],
+        // Schnittstellen (nur Administratoren): Daten liegen getrennt in sp_settings „api“ / „webhooks“ (verschlüsselt), nicht in diesen Feldern
+        'api' => ['label' => 'API', 'icon' => 'link', 'desc' => 'Eigene Schnittstelle der Website: Blog, Termine, Seiten … als JSON für andere Programme – mit API-Schlüsseln.', 'fields' => []],
+        'webhooks' => ['label' => 'Webhooks', 'icon' => 'bolt', 'desc' => 'Ereignisse der Website (neuer Blogbeitrag, Anfrage …) automatisch an Discord oder andere Dienste melden.', 'fields' => []],
         'live' => ['label' => 'Live-Zugriffe', 'icon' => 'eye', 'desc' => 'Seitenaufrufe, Fehler, gesperrte Bilder, Anmeldungen und Downloads in Echtzeit (letzte 24 Stunden).', 'fields' => []],
         'audit' => ['label' => 'Änderungsprotokoll', 'icon' => 'layers', 'desc' => 'Wer hat wann was geändert – Seiten, Inhalte, Einstellungen, Zugänge.', 'fields' => []],
         'backup' => ['label' => 'Backup', 'icon' => 'save', 'desc' => 'Datenbank und hochgeladene Dateien sichern und wiederherstellen.', 'fields' => [

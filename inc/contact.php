@@ -254,7 +254,22 @@ function contact_store(string $name, string $email, string $cat, string $date, s
         db()->prepare('INSERT INTO sp_messages (category, name, email, subject, message, page, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?,NOW(),NOW())')
             ->execute([enc(mb_substr($cat, 0, 120)), enc(mb_substr($name, 0, 160)), enc(mb_substr($email, 0, 200)), enc(mb_substr($subject, 0, 200)), enc($text),
                 enc(mb_substr((string) (parse_url($page, PHP_URL_PATH) ?: $page), 0, 200)), 'new']);
-        return (int) db()->lastInsertId();
+        $id = (int) db()->lastInsertId();
+        // Webhooks (Einstellungen → Webhooks): Name, E-Mail und Nachricht nur bei „Personenbezogene Inhalte mitsenden“
+        try {
+            require_once __DIR__ . '/webhooks.php';
+            $booking = str_starts_with($cat, 'Terminanfrage');
+            wh_emit($booking ? 'booking.received' : 'contact.received', [
+                'title' => $booking ? 'Neue Terminanfrage' : 'Neue Kontaktanfrage',
+                'text'  => 'In der Verwaltung unter „Anfragen“ ansehen und beantworten.',
+                'url'   => wh_admin_link('verwaltung/?bereich=anfragen'),
+                'fields'  => ['Kategorie' => $cat, ($booking ? 'Wunschtermin' : 'Wunschdatum') => $date !== '' ? de_date($date) : ''],
+                'private' => ['Name' => $name, 'E-Mail' => $email, 'Nachricht' => mb_substr($text, 0, 900)],
+            ]);
+        } catch (Throwable $e) {
+            error_log('SimplePage Webhook Anfrage: ' . $e->getMessage());
+        }
+        return $id;
     } catch (Throwable $e) {
         error_log('SimplePage Anfrage speichern: ' . $e->getMessage());
         return 0;

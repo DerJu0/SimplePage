@@ -18,6 +18,7 @@ Seiten entstehen aus über 50 Bausteinen (Titelbereich, Text & Bild, Galerie, Sl
 - **Kontaktformular** mit eigenem Bot-Schutz (ohne Google), Anfragen in der Verwaltung, E-Mail-Versand per SMTP mit Warteschlange
 - **Sicherheit**: Inhalte verschlüsselt in der Datenbank (AES-256-GCM), Anmeldung mit Bremse gegen Passwort-Raten, optional Sicherheitsschlüssel/Passkeys (WebAuthn), CSRF-Schutz, Rechte je Bereich, Änderungsprotokoll, Sitzungsverwaltung
 - **Betrieb**: Backups (auch automatisch), Wiederherstellung, Live-Zugriffe, Wartungsmodus, eigene Fehlerseiten
+- **Schnittstellen**: eigene, nur lesende JSON-API mit Schlüsseln, Webhooks an Discord oder als signiertes JSON (Make, Zapier, n8n …)
 
 ## Voraussetzungen
 
@@ -60,6 +61,34 @@ Die Umwandlung in eine Punktwolke passiert **komplett in deinem Browser**: Die `
 - Große Modelle (> 50 MB) brauchen etwas Arbeitsspeicher im Browser. Die Punktdatei wird je nach Punktzahl etwa 100–800 KB groß; der Server muss sie annehmen können (`post_max_size` ≥ 8 MB).
 
 Mit SimplePage werden **keine** 3D-Modelle Dritter ausgeliefert.
+
+## Schnittstellen
+
+Beide richtet ein Administrator unter **Einstellungen → Schnittstellen** ein.
+
+**API** – nur lesend, JSON, unter `/api/v1`:
+
+| Endpunkt | Inhalt |
+|---|---|
+| `GET /api/v1` | Übersicht der Endpunkte, die der Schlüssel darf |
+| `GET /api/v1/posts` | Blogbeiträge (`?limit=20&offset=0&tag=…`) |
+| `GET /api/v1/posts/{adresse}` | ein Beitrag mit Bildern |
+| `GET /api/v1/events` | Termine (`?upcoming=1&limit=50`) |
+| `GET /api/v1/pages` | veröffentlichte Seiten ohne Passwort |
+| `GET /api/v1/equipment`, `/press` | Ausrüstung, Pressefotos |
+
+```
+curl -H "Authorization: Bearer sp_…" https://example.com/api/v1/posts
+```
+
+Der Schlüssel erscheint nur einmal beim Anlegen; gespeichert wird nur seine SHA-256-Prüfsumme. Rechte gibt es je Bereich, höchstens 1000 Abrufe pro Stunde und Schlüssel. Ausgegeben wird nur, was ohnehin öffentlich auf der Website steht.
+
+**Webhooks** – melden *Blogbeitrag veröffentlicht*, *Seite veröffentlicht*, *Neue Kontaktanfrage* und *Neue Terminanfrage*:
+
+- **Discord**: Nachricht mit Bild in der Akzentfarbe (Webhook-Adresse aus Discord einfügen)
+- **JSON**: `{event, label, time, site, data}` mit den Kopfzeilen `X-SP-Event`, `X-SP-Delivery` und `X-SP-Signature: sha256=<HMAC-SHA256 des Inhalts mit dem Geheimnis>`
+
+Personenbezogene Inhalte (Name, E-Mail, Nachricht) gehen nur mit, wenn das beim Webhook eingeschaltet ist. Gesendet wird im Hintergrund; schlägt es fehl, folgen neue Versuche nach 1, 5, 15, 60 Minuten und 6 Stunden. Ziele nur über `https://`.
 
 ## Aufbau
 

@@ -5016,7 +5016,7 @@
     }
 
     /* Welche Einstellungs-Gruppe darf dieser Zugang öffnen? Konto: jeder · Backup: nur Administratoren · Rest: Recht „Einstellungen“ */
-    const ADMIN_GROUPS = ['backup', 'mail', 'audit', 'live', 'privacy', 'security'];   // wie SETTINGS_ADMIN_GROUPS in inc/settings.php
+    const ADMIN_GROUPS = ['backup', 'mail', 'audit', 'live', 'privacy', 'security', 'api', 'webhooks'];   // wie SETTINGS_ADMIN_GROUPS in inc/settings.php
     function setAllowed(k) {
         if (k === 'konto') return true;
         if (ADMIN_GROUPS.includes(k)) return can('admin');
@@ -5030,6 +5030,7 @@
         ['Bilder', ['media']],
         ['Kontakt & E-Mail', ['contact', 'mail']],
         ['Datenschutz & Sicherheit', ['privacy', 'security']],
+        ['Schnittstellen', ['api', 'webhooks']],
         // Backup, Protokoll und Konto stehen eigens in der Seitenleiste (System) – hier nicht doppelt
     ];
     let setQuery = '';
@@ -5161,6 +5162,8 @@
         if (k === 'mail') body.append(mailPanel());
         if (k === 'audit') body.append(auditPanel());
         if (k === 'live') body.append(livePanel());
+        if (k === 'api') body.append(apiPanel());
+        if (k === 'webhooks') body.append(webhookPanel());
         if (k === 'robots') body.append(codePreview('So sieht die robots.txt aktuell aus (nach dem Speichern)', S.set.robots, 'robots.txt'));
         if (k === 'sitemap') body.append(h('div', { class: 'field' },
             h('span', { class: 'label' }, 'Enthaltene Adressen (' + S.set.sitemap.length + ')'),
@@ -5959,6 +5962,142 @@
                 h('p', { class: 'hint' }, 'Jede E-Mail der Website (Kontaktformular, Bestätigungen, Benachrichtigungen) landet hier. Klappt der Versand nicht, wird es automatisch erneut versucht – nach 5, 15, 45 Minuten, 2 und 6 Stunden. Aufbewahrung: Einstellungen → Datenschutz.'));
         }
         load();
+        return wrap;
+    }
+
+    /* ---------- Schnittstellen: API (inc/publicapi.php) und Webhooks (inc/webhooks.php) – nur Administratoren ---------- */
+    const integSwitch = (checked, title, sub, onchange) => h('label', { class: 'pb-switch pb-opt' },
+        h('input', { type: 'checkbox', checked: !!checked, onchange }), h('span', { class: 'pb-switch-ui' }),
+        h('span', { class: 'pb-opt-txt' }, h('b', null, title), sub ? h('small', null, sub) : null));
+    const integChecks = (opts, sel) => {   // Häkchen-Liste → { set, el }
+        const set = new Set(sel || []);
+        return { set, el: h('div', { class: 'pb-integ-checks' }, Object.entries(opts).map(([k, l]) => h('label', { class: 'pb-integ-check' },
+            h('input', { type: 'checkbox', checked: set.has(k), onchange: (e) => { if (e.target.checked) set.add(k); else set.delete(k); } }), h('span', null, l)))) };
+    };
+    const copyBtn = (text, label) => btn(label || 'Kopieren', 'copy', async () => { try { await navigator.clipboard.writeText(text); toast('Kopiert'); } catch (e) { prompt('Zum Kopieren:', text); } }, 'btn-ghost pb-sm');
+    const closeTop = () => { const b = document.querySelectorAll('.pb-backdrop'); if (b.length) b[b.length - 1].remove(); };
+
+    /* Einstellungen → API: an/aus, Schlüssel anlegen (nur einmal sichtbar), Rechte je Schlüssel, sperren, löschen */
+    function apiPanel() {
+        const wrap = h('div', { class: 'pb-integ' }, h('div', { class: 'pb-loading' }, 'API wird geladen …'));
+        let A = null;
+        async function call(action, body, msg) {
+            try { const r = await api(action, { body }); if (r.api) A = r.api; draw(); if (msg) toast(msg); return r; } catch (e) { toast(e.message, 'err'); return null; }
+        }
+        function keyDialog(k) {   // k = null: neuer Schlüssel
+            const name = h('input', { class: 'input', type: 'text', maxlength: '60', value: k ? k.name : '', placeholder: 'z. B. Homepage-Widget, Make, Discord-Bot' });
+            const sc = integChecks(A.scopes, k ? k.scopes : ['posts', 'events']);
+            const m = modal(k ? 'Schlüssel bearbeiten' : 'Neuer API-Schlüssel', h('div', { class: 'pb-form' },
+                h('div', { class: 'field' }, h('label', { class: 'label' }, 'Name (wofür ist der Schlüssel?)'), name),
+                h('div', { class: 'field' }, h('span', { class: 'label' }, 'Darf abrufen'), sc.el)), [
+                btn('Abbrechen', null, () => m.close()),
+                btn(k ? 'Speichern' : 'Schlüssel erzeugen', 'check', async () => {
+                    if (k) { if (await call('api_key_update', { id: k.id, name: name.value, scopes: [...sc.set] }, 'Gespeichert')) m.close(); return; }
+                    const r = await call('api_key_create', { name: name.value, scopes: [...sc.set] });
+                    if (!r) return;
+                    m.close();
+                    const inp = h('input', { class: 'input mono', type: 'text', readonly: true, value: r.secretKey, onfocus: (e) => e.target.select() });
+                    modal('Dein neuer API-Schlüssel', h('div', { class: 'pb-form' },
+                        h('div', { class: 'notice' }, icon('lock'), h('div', null, h('p', null, h('b', null, 'Nur jetzt sichtbar. '), 'Kopiere den Schlüssel und bewahre ihn sicher auf – gespeichert wird nur eine Prüfsumme, er lässt sich später nicht mehr anzeigen.'))),
+                        h('div', { class: 'pb-share-link' }, inp, copyBtn(r.secretKey)),
+                        h('p', { class: 'hint' }, 'Mitschicken als Kopfzeile: Authorization: Bearer ' + r.secretKey.slice(0, 9) + '…')), [btn('Fertig', 'check', closeTop, 'btn-primary')]);
+                }, 'btn-primary')]);
+        }
+        function draw() {
+            const base = A.base, ex = 'curl -H "Authorization: Bearer DEIN_SCHLÜSSEL" ' + base + '/posts';
+            wrap.replaceChildren(
+                integSwitch(A.on, 'API eingeschaltet', 'Aus = jede Anfrage an /api/… bekommt „ausgeschaltet“. Die Schlüssel bleiben erhalten.', (e) => call('api_toggle', { on: e.target.checked }, e.target.checked ? 'API eingeschaltet' : 'API ausgeschaltet')),
+                h('div', { class: 'pb-integ-box' },
+                    h('span', { class: 'label' }, 'Adresse der API'), h('div', { class: 'pb-share-link' }, h('input', { class: 'input mono', readonly: true, value: base }), copyBtn(base)),
+                    h('span', { class: 'label' }, 'Beispiel'), h('code', { class: 'pb-integ-code' }, ex),
+                    h('p', { class: 'hint' }, 'Endpunkte: /posts · /posts/{adresse} · /events?upcoming=1 · /pages · /equipment · /press – Antworten als JSON, nur lesend, höchstens ' + A.rate + ' Abrufe pro Stunde und Schlüssel. Ausgegeben wird nur, was ohnehin öffentlich auf der Website steht.')),
+                h('div', { class: 'pb-tools' }, h('b', null, 'API-Schlüssel (' + A.keys.length + ')'), btn('Neuer Schlüssel', 'plus', () => keyDialog(null), 'btn-primary pb-sm')),
+                A.keys.length ? h('div', { class: 'pb-plist' }, A.keys.map((k) => h('div', { class: 'pb-prow' },
+                    h('span', { class: 'pb-row-ico' }, icon('lock')),
+                    h('span', { class: 'pb-row-txt' }, h('b', null, k.name),
+                        h('small', null, k.prefix + '… · ' + (k.scopes.map((s) => A.scopes[s]).join(', ') || 'keine Bereiche') + ' · ' + (k.last ? 'zuletzt ' + whenFull(k.last.replace(' ', 'T') + ':00') : 'noch nie benutzt'))),
+                    h('span', { class: 'pb-pill is-' + (k.active ? 'ok' : 'err') }, k.active ? 'Aktiv' : 'Gesperrt'),
+                    h('span', { class: 'pb-prow-actions' },
+                        iconBtn('pencil', 'Name und Rechte ändern', () => keyDialog(k)),
+                        iconBtn(k.active ? 'lock' : 'check', k.active ? 'Sperren' : 'Wieder freigeben', () => call('api_key_update', { id: k.id, active: !k.active }, k.active ? 'Schlüssel gesperrt' : 'Schlüssel freigegeben')),
+                        iconBtn('trash', 'Löschen', async () => {
+                            if (await confirmBox('Schlüssel „' + k.name + '“ löschen? Programme, die ihn benutzen, bekommen danach keine Daten mehr. Das lässt sich nicht rückgängig machen.', 'Löschen', true)) call('api_key_delete', { id: k.id }, 'Schlüssel gelöscht');
+                        }, 'is-danger'))))) : h('p', { class: 'pb-cmd-empty' }, 'Noch kein Schlüssel – ohne Schlüssel liefert die API nichts.'));
+        }
+        api('integrations').then((r) => { A = r.api; draw(); }, (e) => wrap.replaceChildren(h('p', { class: 'hint' }, e.message)));
+        return wrap;
+    }
+
+    /* Einstellungen → Webhooks: Ereignisse an Discord (Nachricht) oder als JSON (mit Signatur) melden */
+    function webhookPanel() {
+        const wrap = h('div', { class: 'pb-integ' }, h('div', { class: 'pb-loading' }, 'Webhooks werden geladen …'));
+        let W = null;
+        const ST = { sent: ['Zugestellt', 'ok'], failed: ['Neuer Versuch geplant', 'plan'], pending: ['Wartet', 'draft'], sending: ['Wird gesendet', 'plan'], dead: ['Aufgegeben', 'err'] };
+        async function call(action, body, msg) {
+            try { const r = await api(action, { body }); Object.assign(W, r.webhooks ? { webhooks: r.webhooks } : {}, r.log ? { log: r.log } : {}); draw(); if (msg) toast(msg); return r; } catch (e) { toast(e.message, 'err'); return null; }
+        }
+        function hookDialog(w) {   // w = null: neuer Webhook
+            let format = w ? w.format : 'discord';
+            const name = h('input', { class: 'input', type: 'text', maxlength: '60', value: w ? w.name : '', placeholder: 'z. B. Discord #website' });
+            const url = h('input', { class: 'input mono', type: 'url', value: w ? w.url : '', placeholder: 'https://discord.com/api/webhooks/…' });
+            const ev = integChecks(W.events, w ? w.events : ['post.published', 'contact.received', 'booking.received']);
+            let details = w ? !!w.details : false, active = w ? !!w.active : true, newSecret = false;
+            const fmtHint = h('p', { class: 'hint' });
+            const secretBox = h('div');
+            const seg = h('div', { class: 'pb-seg pb-seg-wide', role: 'group', 'aria-label': 'Format' });
+            const setFmt = (f) => {
+                format = f;
+                seg.querySelectorAll('button').forEach((b) => b.classList.toggle('is-active', b.dataset.f === f));
+                url.placeholder = f === 'discord' ? 'https://discord.com/api/webhooks/…' : 'https://hook.eu1.make.com/…';
+                fmtHint.textContent = f === 'discord' ? 'In Discord: Kanal → Einstellungen → Integrationen → Webhooks → „Neuer Webhook“ → „Webhook-URL kopieren“.'
+                    : 'Für Make, Zapier, n8n, eigene Programme: JSON mit event, label, time, site und data. Jede Sendung trägt die Kopfzeile X-SP-Signature (HMAC-SHA256 des Inhalts mit dem Geheimnis unten).';
+                secretBox.replaceChildren(f === 'json' && w ? h('div', { class: 'field' }, h('span', { class: 'label' }, 'Geheimnis für die Signatur'),
+                    h('div', { class: 'pb-share-link' }, h('input', { class: 'input mono', readonly: true, value: w.secret }), copyBtn(w.secret)),
+                    integSwitch(false, 'Neues Geheimnis erzeugen', 'Das alte gilt danach nicht mehr.', (e) => { newSecret = e.target.checked; })) : f === 'json' ? h('p', { class: 'hint' }, 'Das Geheimnis für die Signatur wird beim Speichern erzeugt und erscheint danach hier.') : null);
+            };
+            seg.append(h('button', { type: 'button', 'data-f': 'discord', onclick: () => setFmt('discord') }, 'Discord'), h('button', { type: 'button', 'data-f': 'json', onclick: () => setFmt('json') }, 'JSON (allgemein)'));
+            setFmt(format);
+            const m = modal(w ? 'Webhook bearbeiten' : 'Neuer Webhook', h('div', { class: 'pb-form' },
+                h('div', { class: 'field' }, h('label', { class: 'label' }, 'Name'), name),
+                h('div', { class: 'field' }, h('span', { class: 'label' }, 'Format'), seg, fmtHint),
+                h('div', { class: 'field' }, h('label', { class: 'label' }, 'Webhook-Adresse'), url, h('span', { class: 'hint' }, 'Nur https://. Die Adresse ist geheim – wer sie kennt, kann in den Kanal schreiben.')),
+                h('div', { class: 'field' }, h('span', { class: 'label' }, 'Melden bei'), ev.el),
+                integSwitch(details, 'Personenbezogene Inhalte mitsenden', 'Name, E-Mail und Nachricht. Aus = nur Art des Ereignisses und Link in die Verwaltung (empfohlen – sonst landen personenbezogene Daten beim fremden Dienst).', (e) => { details = e.target.checked; }),
+                integSwitch(active, 'Aktiv', 'Aus = pausiert, nichts wird gesendet.', (e) => { active = e.target.checked; }),
+                secretBox), [
+                btn('Abbrechen', null, () => m.close()),
+                btn('Speichern', 'check', async () => {
+                    const r = await call('webhook_save', { id: w ? w.id : '', name: name.value, hookUrl: url.value.trim(), format, events: [...ev.set], details, active, newSecret }, 'Webhook gespeichert');
+                    if (r) m.close();
+                }, 'btn-primary')], { cls: 'pb-modal-wide' });
+        }
+        function draw() {
+            const evShort = (list) => list.map((e) => W.events[e]).join(', ');
+            wrap.replaceChildren(
+                h('p', { class: 'hint' }, 'Meldet Ereignisse der Website automatisch weiter – z. B. jeden neuen Blogbeitrag in einen Discord-Kanal oder jede Anfrage an Make/Zapier. Gesendet wird im Hintergrund; klappt es nicht, wird es erneut versucht (nach 1, 5, 15, 60 Minuten und 6 Stunden).'),
+                h('div', { class: 'pb-tools' }, h('b', null, 'Webhooks (' + W.webhooks.length + ')'), btn('Neuer Webhook', 'plus', () => hookDialog(null), 'btn-primary pb-sm')),
+                W.webhooks.length ? h('div', { class: 'pb-plist' }, W.webhooks.map((w) => h('div', { class: 'pb-prow' },
+                    h('span', { class: 'pb-row-ico' }, icon('bolt')),
+                    h('span', { class: 'pb-row-txt' }, h('b', null, w.name),
+                        h('small', null, (w.format === 'discord' ? 'Discord' : 'JSON') + ' · ' + evShort(w.events) + (w.details ? ' · mit personenbezogenen Inhalten' : '')),
+                        h('small', null, w.stats.sent + ' zugestellt' + (w.stats.failed ? ' · ' + w.stats.failed + ' ausstehend' : '') + (w.stats.dead ? ' · ' + w.stats.dead + ' aufgegeben' : '') + (w.stats.last ? ' · zuletzt ' + whenFull(w.stats.last.replace(' ', 'T')) : ''))),
+                    h('span', { class: 'pb-pill is-' + (w.active ? 'ok' : 'draft') }, w.active ? 'Aktiv' : 'Pausiert'),
+                    h('span', { class: 'pb-prow-actions' },
+                        iconBtn('bolt', 'Testnachricht senden', async () => {
+                            const r = await call('webhook_test', { id: w.id });
+                            if (r && r.result) toast(r.result.status === 'sent' ? 'Testnachricht zugestellt' : 'Fehlgeschlagen: ' + (r.result.error || 'HTTP ' + r.result.code), r.result.status === 'sent' ? 'ok' : 'err');
+                        }),
+                        iconBtn('pencil', 'Bearbeiten', () => hookDialog(w)),
+                        iconBtn('trash', 'Löschen', async () => {
+                            if (await confirmBox('Webhook „' + w.name + '“ löschen? Es wird dann nichts mehr dorthin gemeldet.', 'Löschen', true)) call('webhook_delete', { id: w.id }, 'Webhook gelöscht');
+                        }, 'is-danger'))))) : h('p', { class: 'pb-cmd-empty' }, 'Noch kein Webhook.'),
+                W.log.length ? h('div', { class: 'pb-integ-log' }, h('b', null, 'Letzte Zustellungen'),
+                    h('div', { class: 'pb-plist' }, W.log.map((l) => h('div', { class: 'pb-prow' },
+                        h('span', { class: 'pb-row-txt' }, h('b', null, l.label + ' → ' + l.hook),
+                            h('small', null, whenFull(l.created.replace(' ', 'T')) + (l.attempts > 1 ? ' · ' + l.attempts + ' Versuche' : '') + (l.code ? ' · HTTP ' + l.code : '') + (l.error && l.status !== 'sent' ? ' · ' + l.error : '') + (l.next && l.status === 'failed' ? ' · nächster Versuch ' + whenFull(l.next.replace(' ', 'T')) : ''))),
+                        h('span', { class: 'pb-pill is-' + (ST[l.status] || ST.pending)[1] }, (ST[l.status] || ST.pending)[0]))))) : null);
+        }
+        api('integrations').then((r) => { W = { webhooks: r.webhooks, events: r.events, log: r.log }; draw(); }, (e) => wrap.replaceChildren(h('p', { class: 'hint' }, e.message)));
         return wrap;
     }
 

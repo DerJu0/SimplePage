@@ -140,6 +140,9 @@ const AUDIT_LABELS = [
     'verwaltung:session_revoke' => 'Sitzung beendet', 'verwaltung:sessions_revoke' => 'Andere Sitzungen beendet', 'verwaltung:mail_retry' => 'E-Mail erneut gesendet',
     'verwaltung:mail_delete' => 'E-Mail aus der Warteschlange gelöscht', 'verwaltung:privacy_delete' => 'Personenbezogene Daten gelöscht (DSGVO)',
     'verwaltung:privacy_export' => 'Datenauskunft erstellt (DSGVO)', 'verwaltung:cpanel_test' => 'cPanel-Verbindung getestet',
+    'verwaltung:api_toggle' => 'API an-/ausgeschaltet', 'verwaltung:api_key_create' => 'API-Schlüssel angelegt', 'verwaltung:api_key_update' => 'API-Schlüssel geändert',
+    'verwaltung:api_key_delete' => 'API-Schlüssel gelöscht', 'verwaltung:webhook_save' => 'Webhook gespeichert', 'verwaltung:webhook_delete' => 'Webhook gelöscht',
+    'verwaltung:webhook_test' => 'Webhook-Testnachricht gesendet',
     'konto:login' => 'Angemeldet', 'konto:logout' => 'Abgemeldet', 'verwaltung:logout' => 'Abgemeldet',
     'fileserver:mkdir' => 'Ordner angelegt', 'fileserver:upload_init' => 'Datei hochgeladen', 'fileserver:rename' => 'Umbenannt', 'fileserver:move' => 'Verschoben',
     'fileserver:delete' => 'Gelöscht', 'fileserver:share_create' => 'Freigabe-Link erstellt', 'fileserver:share_delete' => 'Freigabe-Link gelöscht',
@@ -228,7 +231,8 @@ function audit_detail(array $in): array
 {
     $out = [];
     foreach ($in as $k => $v) {
-        if (count($out) >= 20 || !is_string($k) || preg_match('/pass|pw|^new$|current|credential|token|csrf|secret|iban|bic|key|^a$|text|body|message/i', $k)) {
+        // hookUrl: Webhook-Adresse (bei Discord mit geheimem Schlüssel darin) – nie ins Protokoll
+        if (count($out) >= 20 || !is_string($k) || preg_match('/pass|pw|^new$|current|credential|token|csrf|secret|iban|bic|key|^a$|text|body|message|hookurl/i', $k)) {
             continue;
         }
         if (is_bool($v) || is_int($v) || is_float($v)) {
@@ -274,7 +278,7 @@ function audit_list(int $limit = 100, int $offset = 0, string $area = '', int $u
 /* ---------------------------------------------------------------------
    Wartung: Aufbewahrungsfristen (Einstellungen → Datenschutz) + Mail-Warteschlange
    --------------------------------------------------------------------- */
-/** Nach Seitenaufrufen (index.php): Mails erneut versuchen (alle 5 Min.), alte Daten löschen (alle 6 Std.) */
+/** Nach Seitenaufrufen (index.php): Mails erneut versuchen (alle 5 Min.), alte Daten löschen (alle 6 Std.), Webhooks (jede Minute) */
 function ops_maintenance(): void
 {
     if (!function_exists('db_ok') || !db_ok()) {
@@ -291,6 +295,14 @@ function ops_maintenance(): void
     }
     if ($mark('retention', 6 * 3600)) {
         retention_run();
+    }
+    // Webhooks (inc/webhooks.php): fehlgeschlagene erneut senden, geplante Beiträge/Seiten erkennen – höchstens jede Minute
+    if ($mark('webhooks', 60)) {
+        require_once __DIR__ . '/webhooks.php';
+        if (wh_cfg()['hooks']) {
+            wh_scan();
+            wh_run(10);
+        }
     }
 }
 
