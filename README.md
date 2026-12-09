@@ -18,7 +18,7 @@ Seiten entstehen aus über 50 Bausteinen (Titelbereich, Text & Bild, Galerie, Sl
 - **Kontaktformular** mit eigenem Bot-Schutz (ohne Google), Anfragen in der Verwaltung, E-Mail-Versand per SMTP mit Warteschlange
 - **Sicherheit**: Inhalte verschlüsselt in der Datenbank (AES-256-GCM), Anmeldung mit Bremse gegen Passwort-Raten, optional Sicherheitsschlüssel/Passkeys (WebAuthn), CSRF-Schutz, Rechte je Bereich, Änderungsprotokoll, Sitzungsverwaltung
 - **Betrieb**: Backups (auch automatisch), Wiederherstellung, Live-Zugriffe, Wartungsmodus, eigene Fehlerseiten
-- **Schnittstellen**: eigene, nur lesende JSON-API mit Schlüsseln, Webhooks an Discord oder als signiertes JSON (Make, Zapier, n8n …)
+- **Schnittstellen**: eigene, nur lesende JSON-API mit Schlüsseln, Webhooks an Discord oder als signiertes JSON (Make, Zapier, n8n …), Baustein „API-Daten“ für fremde JSON-APIs
 
 ## Voraussetzungen
 
@@ -64,7 +64,7 @@ Mit SimplePage werden **keine** 3D-Modelle Dritter ausgeliefert.
 
 ## Schnittstellen
 
-Beide richtet ein Administrator unter **Einstellungen → Schnittstellen** ein.
+Alle drei richtet ein Administrator unter **Einstellungen → Schnittstellen** bzw. im Pagebuilder ein.
 
 **API** – nur lesend, JSON, unter `/api/v1`:
 
@@ -89,6 +89,8 @@ Der Schlüssel erscheint nur einmal beim Anlegen; gespeichert wird nur seine SHA
 - **JSON**: `{event, label, time, site, data}` mit den Kopfzeilen `X-SP-Event`, `X-SP-Delivery` und `X-SP-Signature: sha256=<HMAC-SHA256 des Inhalts mit dem Geheimnis>`
 
 Personenbezogene Inhalte (Name, E-Mail, Nachricht) gehen nur mit, wenn das beim Webhook eingeschaltet ist. Gesendet wird im Hintergrund; schlägt es fehl, folgen neue Versuche nach 1, 5, 15, 60 Minuten und 6 Stunden. Ziele nur über `https://`.
+
+**Baustein „API-Daten“** – zeigt JSON einer fremden API als Karten, Liste, Tabelle oder Kennzahlen. Der Server ruft ab (eine Anmelde-Kopfzeile bleibt geheim), nur `http/https` auf Port 80/443, keine internen Netzadressen, keine Weiterleitungen, höchstens 2 MB; Zwischenspeicher in `storage/apicache/`.
 
 ## Aufbau
 

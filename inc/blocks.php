@@ -1044,6 +1044,33 @@ const BLOCKS = [
             ['key' => 'time',   'type' => 'checkbox', 'label' => 'Laufzeit anzeigen (z. B. 1:23 / 3:45)', 'default' => true],
         ],
     ],
+    // API-Daten: JSON einer fremden API anzeigen (Abruf auf dem Server mit Zwischenspeicher, inc/extapi.php)
+    'apifeed' => [
+        'label' => 'API-Daten', 'icon' => 'link', 'desc' => 'Daten einer fremden API (JSON) als Karten, Liste, Tabelle oder Kennzahlen anzeigen',
+        'fields' => [
+            ['key' => 'kicker', 'type' => 'text',     'label' => 'Kleine Überzeile', 'default' => ''],
+            ['key' => 'title',  'type' => 'text',     'label' => 'Überschrift', 'default' => 'Aktuelle Daten'],
+            ['key' => 'url',    'type' => 'url',      'label' => 'Adresse der API (https://…, liefert JSON)', 'default' => '', 'main' => true],
+            ['key' => 'auth',   'type' => 'text',     'label' => 'Anmeldung (optional, eine Kopfzeile, z. B. „Authorization: Bearer abc123“) – nur der Server benutzt sie, Besucher sehen sie nie', 'default' => ''],
+            ['key' => 'path',   'type' => 'text',     'label' => 'Pfad zur Liste im JSON (z. B. data.items – leer = die ganze Antwort)', 'default' => ''],
+            ['key' => 'layout', 'type' => 'select',   'label' => 'Darstellung', 'default' => 'cards', 'main' => true, 'rerender' => true,
+                'options' => ['cards' => 'Karten (Bild, Titel, Text)', 'list' => 'Liste (Titel, Zusatz)', 'table' => 'Tabelle (eigene Spalten)', 'stats' => 'Kennzahlen (Werte eines Eintrags)']],
+            ['key' => 'fTitle', 'type' => 'text',     'label' => 'Feld für den Titel (z. B. title oder name)', 'default' => 'title', 'showIf' => ['layout', ['cards', 'list']]],
+            ['key' => 'fText',  'type' => 'text',     'label' => 'Feld für den Text (optional)', 'default' => '', 'showIf' => ['layout', ['cards', 'list']]],
+            ['key' => 'fMeta',  'type' => 'text',     'label' => 'Feld für die Zusatzzeile, z. B. Datum (optional)', 'default' => '', 'showIf' => ['layout', ['cards', 'list']]],
+            ['key' => 'fImage', 'type' => 'text',     'label' => 'Feld für die Bildadresse (optional)', 'default' => '', 'showIf' => ['layout', 'cards']],
+            ['key' => 'fLink',  'type' => 'text',     'label' => 'Feld für den Link (optional)', 'default' => '', 'showIf' => ['layout', ['cards', 'list']]],
+            ['key' => 'cols',   'type' => 'list',     'label' => 'Spalten bzw. Kennzahlen', 'item' => 'Spalte', 'max' => 12, 'default' => [], 'showIf' => ['layout', ['table', 'stats']], 'fields' => [
+                ['key' => 'label', 'type' => 'text', 'label' => 'Beschriftung', 'default' => 'Wert'],
+                ['key' => 'key',   'type' => 'text', 'label' => 'Feld im JSON (auch Pfad, z. B. stats.points)', 'default' => ''],
+            ]],
+            ['key' => 'limit',  'type' => 'select',   'label' => 'Höchstens anzeigen', 'default' => '6', 'options' => ['3' => '3', '6' => '6', '9' => '9', '12' => '12', '24' => '24', '50' => '50']],
+            ['key' => 'cache',  'type' => 'select',   'label' => 'Neu abrufen alle', 'default' => '15', 'options' => ['5' => '5 Minuten', '15' => '15 Minuten', '60' => '1 Stunde', '360' => '6 Stunden', '1440' => '1 Tag']],
+            ['key' => 'images', 'type' => 'checkbox', 'label' => 'Bilder von fremden Adressen anzeigen (Datenschutz: der Bildanbieter sieht dann die IP-Adresse der Besucher)', 'default' => false, 'showIf' => ['layout', 'cards']],
+            ['key' => 'empty',  'type' => 'text',     'label' => 'Text, wenn nichts geladen werden kann (leer = Baustein ausblenden)', 'default' => ''],
+            ['key' => 'source', 'type' => 'text',     'label' => 'Quellenangabe (optional, z. B. „Daten: openligadb.de“)', 'default' => ''],
+        ],
+    ],
     // Cover-Regal: hochformatige Cover (2:3) im Raster, Rahmen „Ticket“, Titel beim Darüberfahren,
     // Kopfzeile mit Zähler, Sortieren und Suche (Verhalten: INIT.cover in assets/js/blocks.js)
     'cover' => [
@@ -3610,6 +3637,68 @@ function pb_render_block(array $b, int $i): string
                         : (!empty($d['clear']) ? 'Bleibt auf der Website leer – durchsichtig, der Seitenhintergrund ist zu sehen' : 'Bleibt auf der Website leer – mit der Fläche der Gruppe')) . '</small></span></div>';
             }
             break;
+
+        case 'apifeed':   // API-Daten: fremdes JSON (Abruf auf dem Server, inc/extapi.php)
+            require_once __DIR__ . '/extapi.php';
+            $axPrev = !empty($GLOBALS['PB_PREVIEW']);
+            $axHint = function (string $msg) use ($axPrev, $attr, $d) {   // Vorschau: Hinweis · live: Ersatztext oder nichts
+                if ($axPrev) echo '<section class="panel"' . $attr . '><div class="pb-empty">' . icon('link') . '<span>API-Daten: ' . e($msg) . '</span></div></section>';
+                elseif (trim((string) $d['empty']) !== '') echo '<section class="panel pb-ax"' . $attr . '>' . pb_head($d) . '<p class="pb-ax-empty">' . e($d['empty']) . '</p></section>';
+            };
+            if (trim((string) $d['url']) === '') { $axHint('Bitte die Adresse der API eintragen.'); break; }
+            [$axData, $axErr, $axAt] = ext_get((string) $d['url'], (string) $d['auth'], max(5, (int) $d['cache']));
+            if ($axData === null) { $axHint($axErr ?: 'Keine Daten.'); break; }
+            $axRoot = ext_path($axData, (string) $d['path']);
+            $axLayout = in_array($d['layout'], ['cards', 'list', 'table', 'stats'], true) ? $d['layout'] : 'cards';
+            // Liste der Einträge: eine JSON-Liste – oder ein einzelnes Objekt (dann ein Eintrag)
+            $axRows = is_array($axRoot) ? (array_keys($axRoot) === range(0, count($axRoot) - 1) ? $axRoot : [$axRoot]) : [];
+            $axRows = array_values(array_filter($axRows, 'is_array'));
+            if (!$axRows) { $axHint($d['path'] !== '' ? 'Unter „' . $d['path'] . '“ steht keine Liste und kein Eintrag.' : 'Die Antwort enthält keine Einträge.'); break; }
+            $axRows = array_slice($axRows, 0, max(1, (int) $d['limit']));
+            $axV = fn(array $r, string $k) => $k === '' ? '' : ext_text(ext_path($r, $k));
+            $axLink = fn(string $u) => preg_match('~^https?://~i', $u) ? $u : '';
+            $axCols = array_values(array_filter((array) $d['cols'], fn($c) => trim((string) ($c['key'] ?? '')) !== '')); ?>
+<section class="panel pb-ax is-<?= $axLayout ?>"<?= $attr ?>>
+    <?= pb_head($d) ?>
+    <?php if ($axPrev && $axErr !== ''): ?><p class="pb-ax-warn"><?= icon('link') ?> Letzter Abruf fehlgeschlagen (<?= e($axErr) ?>) – gezeigt wird der Stand vom <?= date('d.m.Y H:i', $axAt) ?>.</p><?php endif; ?>
+    <?php if ($axLayout === 'cards'): ?>
+    <div class="pb-ax-cards">
+        <?php foreach ($axRows as $r): $t = $axV($r, $d['fTitle']); $u = $axLink($axV($r, $d['fLink'])); $im = !empty($d['images']) ? $axLink($axV($r, $d['fImage'])) : ''; ?>
+        <article class="pb-ax-card">
+            <?php if ($im !== ''): ?><img src="<?= e($im) ?>" alt="" loading="lazy" referrerpolicy="no-referrer"><?php endif; ?>
+            <div class="pb-ax-body">
+                <?php if (($m = $axV($r, $d['fMeta'])) !== ''): ?><small class="pb-ax-meta"><?= e($m) ?></small><?php endif; ?>
+                <?php if ($t !== ''): ?><b class="pb-ax-t"><?= $u !== '' ? '<a href="' . e($u) . '" target="_blank" rel="noopener nofollow">' . e($t) . '</a>' : e($t) ?></b><?php endif; ?>
+                <?php if (($x = $axV($r, $d['fText'])) !== ''): ?><p><?= e(mb_strimwidth($x, 0, 280, '…')) ?></p><?php endif; ?>
+            </div>
+        </article>
+        <?php endforeach; ?>
+    </div>
+    <?php elseif ($axLayout === 'list'): ?>
+    <ul class="pb-ax-list">
+        <?php foreach ($axRows as $r): $t = $axV($r, $d['fTitle']); $u = $axLink($axV($r, $d['fLink'])); ?>
+        <li><span class="pb-ax-t"><?= $u !== '' ? '<a href="' . e($u) . '" target="_blank" rel="noopener nofollow">' . e($t) . '</a>' : e($t) ?><?php if (($x = $axV($r, $d['fText'])) !== ''): ?><small><?= e(mb_strimwidth($x, 0, 160, '…')) ?></small><?php endif; ?></span>
+            <?php if (($m = $axV($r, $d['fMeta'])) !== ''): ?><span class="pb-ax-meta mono"><?= e($m) ?></span><?php endif; ?></li>
+        <?php endforeach; ?>
+    </ul>
+    <?php elseif ($axLayout === 'table'): ?>
+    <div class="pb-ax-scroll"><table class="pb-ax-table">
+        <thead><tr><?php foreach ($axCols as $c): ?><th><?= e($c['label']) ?></th><?php endforeach; ?></tr></thead>
+        <tbody><?php foreach ($axRows as $r): ?><tr><?php foreach ($axCols as $c): ?><td><?= e($axV($r, (string) $c['key'])) ?></td><?php endforeach; ?></tr><?php endforeach; ?></tbody>
+    </table></div>
+    <?php if (!$axCols && $axPrev): ?><p class="pb-ax-warn">Bitte unter „Spalten“ mindestens eine Spalte mit Feldnamen anlegen.</p><?php endif; ?>
+    <?php else: $r = $axRows[0]; ?>
+    <div class="pb-ax-stats">
+        <?php foreach ($axCols as $c): ?><div class="pb-ax-stat"><b><?= e($axV($r, (string) $c['key']) ?: '–') ?></b><span><?= e($c['label']) ?></span></div><?php endforeach; ?>
+    </div>
+    <?php if (!$axCols && $axPrev): ?><p class="pb-ax-warn">Bitte unter „Spalten bzw. Kennzahlen“ mindestens einen Wert mit Feldnamen anlegen.</p><?php endif; ?>
+    <?php endif; ?>
+    <?php if (trim((string) $d['source']) !== ''): ?><p class="pb-ax-src mono"><?= e($d['source']) ?></p><?php endif; ?>
+    <?php if ($axPrev): /* Vorschau: Felder des ersten Eintrags zeigen – hilft beim Eintragen der Feldnamen */ ?>
+    <details class="pb-ax-help"><summary>Felder im ersten Eintrag (nur in der Vorschau)</summary><code><?= e(implode(' · ', array_slice(ext_keys($axRows[0]), 0, 60))) ?></code></details>
+    <?php endif; ?>
+</section>
+<?php       break;
 
         case 'cover':   // Cover-Regal: Raster aus 2:3-Covern im Ticket-Rahmen (Verhalten: INIT.cover)
             $cvItems = [];

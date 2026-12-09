@@ -2360,7 +2360,7 @@
         post: 'i h l l', content: 'c3', latest: 'c3', cards: 'c3', features: 'c3', timeline: 't', events: 't', counter: 'x', pricing: 'P', faq: 'F', downloads: 'D', countdown: 'x',
         contact: 'f f F2 b', cta: 'h b', buttons: '_ bb _', row: 'c3', grid: 'g4', heading: 'a h', jumpnav: 'bbb l l', spacer: '_', html: 'k',
         hotspots: 'I d', team: 'c3', table: 'h l l l', tabs: 'd h l s', notice: 'a l', popup: 'C', map: 'I b', marquee: 'h', social: 'd b', pano: 'I', bento: 'g4', polaroid: 'i s', steps: 'c3',
-        empty: '_', loupe: 'I o', story: 'I l s', parallax: 'I h', hscroll: 'c3 s', booking: '[x x|f f b]', press: 'g4 b', live: 'a h s', wave: 's w', cover: 's g8',
+        empty: '_', loupe: 'I o', story: 'I l s', parallax: 'I h', hscroll: 'c3 s', booking: '[x x|f f b]', press: 'g4 b', live: 'a h s', wave: 's w', cover: 's g8', apifeed: 'k c3',
     };
     function blockThumb(type) {
         const el = h('span', { class: 'pb-bthumb', 'aria-hidden': 'true' });
@@ -2617,7 +2617,7 @@
         ['media', 'Bilder & Medien', ['image', 'gallery', 'cover', 'slider', 'portfolio', 'beforeafter', 'baslides', 'bento', 'polaroid', 'hotspots', 'loupe', 'story', 'parallax', 'hscroll', 'pano', 'xpano', 'video', 'wave', 'instagram', 'logos']],
         ['lists', 'Inhalte & Listen', ['post', 'content', 'latest', 'cards', 'features', 'timeline', 'events', 'counter', 'steps', 'pricing', 'faq', 'table', 'tabs', 'downloads', 'press', 'countdown']],
         ['action', 'Kontakt & Aufruf', ['buttons', 'contact', 'booking', 'cta', 'map', 'social']],
-        ['layout', 'Layout & Extras', ['row', 'grid', 'heading', 'jumpnav', 'marquee', 'spacer', 'empty', 'html']],
+        ['layout', 'Layout & Extras', ['row', 'grid', 'heading', 'jumpnav', 'marquee', 'spacer', 'empty', 'html', 'apifeed']],
     ];
     const PAL_WORDS = {   // zusätzliche Suchbegriffe
         hero: 'header kopf start banner logo', text: 'absatz überschrift fließtext', split: 'nebeneinander spalten zwei text bild foto kombi', splitvideo: 'nebeneinander spalten zwei text video youtube vimeo mp4 film kombi', quote: 'kundenstimme testimonial bewertung',
@@ -2635,6 +2635,7 @@
         live: 'live status heute vor ort jetzt gerade aktuell hinweis pulsierend banner event',
         cover: 'cover regal poster plakat hochformat ticket archiv projekte sammlung bibliothek sortieren suchen favorit neu kacheln',
         wave: 'musik waveform wellenform audio song titel sound equalizer spektrum hintergrundmusik player',
+        apifeed: 'api json daten schnittstelle extern fremd live ergebnisse wetter feed rest endpoint tabelle kennzahlen abrufen',
         empty: 'leer leerer platz platzhalter frei lücke spalte gruppe nebeneinander hintergrund ausblenden',
         jumpnav: 'navigation anker sprungmarke sprung inhaltsverzeichnis menü springen abschnitte übersicht toc punkte leiste',
         post: 'blog beitrag artikel bericht autor datum ausrüstung galerie teilen weitere beiträge',
