@@ -15,7 +15,9 @@ unset($__k, $__v);
 if (!defined('BASE')) {
     define('BASE', rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/'));
 }
-const ROOT = __DIR__ . '/..';
+// Echter Pfad ohne „/..“: dirname(ROOT) muss den Ordner ÜBER der Website liefern (.env bzw. sp-keys außerhalb des
+// Webordners). Mit „…/inc/..“ gab dirname() nur „…/inc“ zurück – die .env landete in inc/ und wurde nie gefunden.
+define('ROOT', dirname(__DIR__));
 
 /** .env einlesen (KEY=VALUE, # Kommentare, Anführungszeichen erlaubt). Gesucht wird zuerst eine Ebene ÜBER dem
  *  Webordner (empfohlen für den Live-Server), dann im Projektordner. Umgebungsvariablen des Servers haben Vorrang. */
